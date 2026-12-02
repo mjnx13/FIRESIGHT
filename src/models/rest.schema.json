@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:firesight:rest:v1",
+  "title": "FireSight 관리자 REST 모델",
+  "$comment": "FireSight-REST.openapi.json 1.0.0의 components.schemas. 참조 경로만 로컬 $defs로 변경.",
+  "$defs": {
+    "UtcTime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
+      "description": "UTC 시각. 첨부 예시의 Z 표기와 같은 의미의 +00:00을 읽을 수 있다. 소수 초를 보존한다."
+    },
+    "Alert": {
+      "type": "object",
+      "properties": {
+        "alert_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "device_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detection_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "첨부의 연결 예시에서는 문자열. 미연결 시 이 필드의 생략/null 여부는 열어 두었다."
+        },
+        "event_type": {
+          "type": "string",
+          "enum": [
+            "fire",
+            "smoke"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "WARN",
+            "CLEARED"
+          ]
+        },
+        "triggered_at": {
+          "$ref": "#/$defs/UtcTime"
+        },
+        "cleared_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UtcTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "acknowledged_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UtcTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "alert_id",
+        "device_id",
+        "event_type",
+        "status",
+        "triggered_at",
+        "cleared_at",
+        "acknowledged_at"
+      ],
+      "description": "경보 목록 한 행. alert_id로 식별하며 status와 관리자 확인 여부는 독립적으로 읽는다.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "WARN"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cleared_at": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "cleared_at": {
+                "$ref": "#/$defs/UtcTime"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AlertList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Alert"
+      }
+    },
+    "Detection": {
+      "type": "object",
+      "properties": {
+        "class_name": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "bbox": {
+          "description": "탐지 위치. 첨부에 REST 좌표의 자료형·배열 순서·단위 예시가 없어 값 형식을 제한하지 않는다."
+        },
+        "detected_at": {
+          "$ref": "#/$defs/UtcTime"
+        }
+      },
+      "required": [
+        "class_name",
+        "confidence",
+        "bbox",
+        "detected_at"
+      ]
+    },
+    "AlertDetail": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Alert"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "detection": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Detection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "detection"
+          ]
+        }
+      ],
+      "description": "경보 필드와 detection이 같은 객체의 최상위에 있다."
+    },
+    "Device": {
+      "type": "object",
+      "properties": {
+        "device_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "device_name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "DB에 저장된 장치 연결 상태. ONLINE 예시, OFFLINE 판정 기준과 전체 열거값은 별도 확인."
+        },
+        "last_seen": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UtcTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "camera_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "마지막 보고값. ERROR 예시, 보고 이력이 없으면 null 가능."
+        },
+        "inference_fps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cpu_usage": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memory_usage": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "temperature": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "device_id",
+        "device_name",
+        "status",
+        "last_seen",
+        "model_version",
+        "camera_status",
+        "inference_fps",
+        "cpu_usage",
+        "memory_usage",
+        "temperature"
+      ],
+      "description": "장치 목록과 상세가 공유하는 최신 장치 상태. 미측정 null과 숫자 0을 구분한다."
+    },
+    "DeviceList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Device"
+      }
+    },
+    "Acknowledgement": {
+      "type": "object",
+      "properties": {
+        "alert_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "WARN",
+            "CLEARED"
+          ]
+        },
+        "acknowledged_at": {
+          "$ref": "#/$defs/UtcTime"
+        }
+      },
+      "required": [
+        "alert_id",
+        "status",
+        "acknowledged_at"
+      ],
+      "description": "관리자 확인 성공. 재호출 시에도 최초 확인 시각을 반환한다."
+    },
+    "ApiError": {
+      "type": "object",
+      "properties": {
+        "detail": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "msg": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "msg"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "detail"
+      ],
+      "description": "오류 목록의 추가 필드는 허용한다. UI는 각 항목의 msg를 읽는다."
+    }
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "alertList": [
+    {
+      "alert_id": "alert-test-01",
+      "device_id": "jetrover-test-01",
+      "detection_id": "detection-test-01",
+      "event_type": "fire",
+      "status": "WARN",
+      "triggered_at": "2026-12-01T05:10:00Z",
+      "cleared_at": null,
+      "acknowledged_at": "2026-12-02T01:57:31.328889Z"
+    }
+  ],
+  "linkedDetail": {
+    "alert_id": "alert-test-01",
+    "device_id": "jetrover-test-01",
+    "detection_id": "detection-test-01",
+    "event_type": "fire",
+    "status": "WARN",
+    "triggered_at": "2026-12-01T05:10:00Z",
+    "cleared_at": null,
+    "acknowledged_at": "2026-12-02T01:57:31.328889Z",
+    "detection": {
+      "class_name": "fire",
+      "confidence": 0.87,
+      "bbox": [
+        120,
+        80,
+        340,
+        290
+      ],
+      "detected_at": "2026-12-01T05:10:00Z"
+    }
+  },
+  "unlinkedDetail": {
+    "alert_id": "alert-test-01",
+    "device_id": "jetrover-test-01",
+    "event_type": "fire",
+    "status": "WARN",
+    "triggered_at": "2026-12-01T05:10:00Z",
+    "cleared_at": null,
+    "acknowledged_at": "2026-12-02T01:57:31.328889Z",
+    "detection": null
+  },
+  "device": {
+    "device_id": "jetrover-test-01",
+    "device_name": "실습용 JetRover",
+    "status": "ONLINE",
+    "last_seen": "2026-12-02T04:08:10.130189Z",
+    "model_version": null,
+    "camera_status": "ERROR",
+    "inference_fps": 0.0,
+    "cpu_usage": 42.0,
+    "memory_usage": 61.5,
+    "temperature": 52.3
+  },
+  "noHealth": {
+    "device_id": "jetrover-test-01",
+    "device_name": "실습용 JetRover",
+    "status": "ONLINE",
+    "last_seen": null,
+    "model_version": null,
+    "camera_status": null,
+    "inference_fps": null,
+    "cpu_usage": null,
+    "memory_usage": null,
+    "temperature": null
+  },
+  "ack": {
+    "alert_id": "alert-test-01",
+    "status": "WARN",
+    "acknowledged_at": "2026-12-02T01:57:31.328889Z"
+  },
+  "validationError": {
+    "detail": [
+      {
+        "loc": [
+          "query",
+          "page"
+        ],
+        "msg": "정수가 필요합니다."
+      },
+      {
+        "loc": [
+          "query",
+          "page_size"
+        ],
+        "msg": "범위를 확인해 주세요."
+      }
+    ]
+  },
+  "badAlertWrapper": {
+    "items": []
+  },
+  "expectedScenarios": {
+    "normal": {
+      "devices": 1,
+      "online": 1,
+      "alerts": 1,
+      "active": 0,
+      "deviceStates": [
+        "NORMAL"
+      ],
+      "alertStates": [
+        "CLEARED",
+        "ACKNOWLEDGED"
+      ]
+    },
+    "fire": {
+      "devices": 1,
+      "online": 1,
+      "alerts": 1,
+      "active": 1,
+      "eventType": "fire",
+      "deviceStates": [
+        "NORMAL"
+      ],
+      "alertStates": [
+        "WARN"
+      ]
+    },
+    "smoke": {
+      "devices": 1,
+      "online": 1,
+      "alerts": 1,
+      "active": 1,
+      "eventType": "smoke",
+      "deviceStates": [
+        "NORMAL"
+      ],
+      "alertStates": [
+        "WARN",
+        "ACKNOWLEDGED"
+      ]
+    },
+    "device-error": {
+      "devices": 1,
+      "online": 1,
+      "alerts": 0,
+      "active": 0,
+      "deviceStates": [
+        "DEVICE_ERROR"
+      ]
+    },
+    "offline": {
+      "devices": 1,
+      "online": 0,
+      "alerts": 1,
+      "active": 1,
+      "deviceStates": [
+        "OFFLINE"
+      ],
+      "alertStates": [
+        "WARN"
+      ]
+    },
+    "empty": {
+      "devices": 0,
+      "online": 0,
+      "alerts": 0,
+      "active": 0,
+      "deviceStates": []
+    }
+  },
+  "suspectedPreview": {
+    "scenario": "normal",
+    "suspected": true,
+    "expected": [
+      "SUSPECTED"
+    ]
+  }
+}

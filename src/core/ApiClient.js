@@ -1,3 +1,6 @@
+import { createMockHandler } from '../mocks/mockApi.js'
+import { toAlertList, toDeviceList } from '../models/monitoring.js'
+
 const env = import.meta.env ?? {}
 const DEFAULT_TIMEOUT_MS = 10000
 
@@ -11,13 +14,28 @@ export class ApiError extends Error {
   }
 }
 
+function encodeId(value, label) {
+  const id = String(value ?? '')
+  if (!id.trim() || id === '.' || id === '..') {
+    throw new ApiError('INVALID_ARGUMENT', '유효한 ' + label + ' ID를 입력해 주세요.')
+  }
+  return encodeURIComponent(id)
+}
+
+// A UTC ISO string sorts chronologically after removing the offset/trailing fractional zeros.
+// Keep microseconds from the backend instead of truncating them to Date milliseconds.
+function utcKey(value) {
+  return value.replace(/(?:Z|\+00:00)$/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+}
+
 // A mock handler receives (url, fetchOptions) and returns a Response, like fetch.
 export class ApiClient {
   constructor({
     baseUrl = env.VITE_API_BASE_URL || '/api/v1',
     timeoutMs = DEFAULT_TIMEOUT_MS,
     useMock = env.VITE_USE_MOCK === 'true',
-    mockHandler = null,
+    mockScenario = env.VITE_MOCK_SCENARIO || 'normal',
+    mockHandler = useMock ? createMockHandler(mockScenario, { baseUrl }) : null,
   } = {}) {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647) {
       throw new RangeError('timeoutMs must be a positive 32-bit integer.')
@@ -28,7 +46,7 @@ export class ApiClient {
     this.mockHandler = mockHandler
   }
 
-  async request(path, { query = {} } = {}) {
+  async request(path, { query = {}, method = 'GET' } = {}) {
     const params = new URLSearchParams()
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== null && value !== '') {
@@ -51,7 +69,7 @@ export class ApiClient {
     })
     const readResponse = async () => {
       const response = await transport(url, {
-        method: 'GET',
+        method,
         headers: { Accept: 'application/json' },
         signal: controller.signal,
       })
@@ -73,7 +91,10 @@ export class ApiClient {
       }
       if (!response.ok) {
         const detail = data?.error?.message ?? data?.detail
-        const message = typeof detail === 'string' && detail ? detail : 'HTTP ' + response.status
+        const text = Array.isArray(detail)
+          ? detail.map(item => item?.msg).filter(msg => typeof msg === 'string').join('\n')
+          : detail
+        const message = typeof text === 'string' && text ? text : 'HTTP ' + response.status
         throw new ApiError('HTTP_ERROR', message, { status: response.status, data })
       }
       return data
@@ -92,12 +113,31 @@ export class ApiClient {
     }
   }
 
-  getOverview() {
-    return this.request('monitoring/status')
+  async getOverview() {
+    const [devices, alerts] = await Promise.all([
+      this.getDevices().then(toDeviceList),
+      this.getAlerts().then(toAlertList),
+    ])
+    const recentAlerts = alerts.toSorted((a, b) => {
+      const left = utcKey(a.triggeredAt)
+      const right = utcKey(b.triggeredAt)
+      if (left === right) return a.alertId.localeCompare(b.alertId)
+      return left < right ? 1 : -1
+    })
+    return {
+      deviceCount: devices.length,
+      onlineDeviceCount: devices.filter(device => device.status === 'ONLINE').length,
+      activeAlerts: recentAlerts.filter(alert => alert.status === 'WARN'),
+      recentAlerts,
+    }
   }
 
   getDevices() {
     return this.request('devices')
+  }
+
+  async getDeviceDetail(deviceId) {
+    return this.request('devices/' + encodeId(deviceId, '장치'))
   }
 
   getAlerts(filters = {}) {
@@ -105,14 +145,11 @@ export class ApiClient {
   }
 
   async getAlertDetail(alertId) {
-    if (alertId == null || String(alertId).trim() === '') {
-      throw new ApiError('INVALID_ARGUMENT', '경보 ID를 입력해 주세요.')
-    }
-    const id = String(alertId)
-    if (id === '.' || id === '..') {
-      throw new ApiError('INVALID_ARGUMENT', '유효하지 않은 경보 ID입니다.')
-    }
-    return this.request('alerts/' + encodeURIComponent(id))
+    return this.request('alerts/' + encodeId(alertId, '경보'))
+  }
+
+  async acknowledgeAlert(alertId) {
+    return this.request('alerts/' + encodeId(alertId, '경보') + '/ack', { method: 'PATCH' })
   }
 }
 
