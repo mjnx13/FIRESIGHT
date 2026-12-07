@@ -13,6 +13,7 @@ import DevicesPage from "./pages/DevicesPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 
 import useMonitoringBootstrap from "./hooks/useMonitoringBootstrap";
+import CoreIntegrationTest from "./components/CoreIntegrationTest.jsx";
 
 export default function App() {
   useMonitoringBootstrap();
@@ -48,6 +49,11 @@ export default function App() {
         <Route
           path="analytics"
           element={<AnalyticsPage />}
+        />
+
+        <Route
+          path="core-test"
+          element={<CoreIntegrationTest />}
         />
 
         <Route
