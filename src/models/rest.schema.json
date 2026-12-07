@@ -1,190 +1,262 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:firesight:rest:v1",
-  "title": "FireSight 관리자 REST 모델",
-  "$comment": "FireSight-REST.openapi.json 1.0.0의 components.schemas. 참조 경로만 로컬 $defs로 변경.",
+  "$id": "https://firesight.local/schemas/rest.schema.json",
+  "title": "FireSight REST response schemas",
+  "description": "Derived from FireSight Backend OpenAPI 3.1.0 v0.1.0. Existing frontend definition names retained.",
   "$defs": {
-    "UtcTime": {
-      "type": "string",
-      "format": "date-time",
-      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$",
-      "description": "UTC 시각. 첨부 예시의 Z 표기와 같은 의미의 +00:00을 읽을 수 있다. 소수 초를 보존한다."
-    },
-    "Alert": {
-      "type": "object",
+    "AlertListItem": {
       "properties": {
         "alert_id": {
           "type": "string",
-          "minLength": 1
+          "title": "Alert Id",
+          "description": "처리한 경보의 ID"
+        },
+        "status": {
+          "type": "string",
+          "title": "Status",
+          "description": "현재 경보 상태 · WARN은 발생, CLEARED는 해제"
         },
         "device_id": {
           "type": "string",
-          "minLength": 1
+          "title": "Device Id",
+          "description": "경보를 보낸 장치 ID"
         },
         "detection_id": {
+          "type": "string",
+          "title": "Detection Id",
+          "description": "연결된 탐지 기록 ID"
+        },
+        "event_type": {
+          "type": "string",
+          "title": "Event Type",
+          "description": "경보 유형 · fire는 화염, smoke는 연기"
+        },
+        "triggered_at": {
+          "type": "string",
+          "title": "Triggered At",
+          "description": "경보 발생 시각 · UTC"
+        },
+        "cleared_at": {
           "anyOf": [
             {
-              "type": "string",
-              "minLength": 1
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "첨부의 연결 예시에서는 문자열. 미연결 시 이 필드의 생략/null 여부는 열어 두었다."
-        },
-        "event_type": {
-          "type": "string",
-          "enum": [
-            "fire",
-            "smoke"
-          ]
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "WARN",
-            "CLEARED"
-          ]
-        },
-        "triggered_at": {
-          "$ref": "#/$defs/UtcTime"
-        },
-        "cleared_at": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/UtcTime"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "title": "Cleared At",
+          "description": "경보 해제 시각 · UTC · 해제 전에는 null"
         },
         "acknowledged_at": {
           "anyOf": [
             {
-              "$ref": "#/$defs/UtcTime"
+              "type": "string"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Acknowledged At",
+          "description": "관리자 확인 시각 · UTC · 확인 전에는 null"
         }
       },
+      "type": "object",
       "required": [
         "alert_id",
-        "device_id",
-        "event_type",
         "status",
+        "device_id",
+        "detection_id",
+        "event_type",
         "triggered_at",
         "cleared_at",
         "acknowledged_at"
       ],
-      "description": "경보 목록 한 행. alert_id로 식별하며 status와 관리자 확인 여부는 독립적으로 읽는다.",
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "status": {
-                "const": "WARN"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "cleared_at": {
-                "type": "null"
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "cleared_at": {
-                "$ref": "#/$defs/UtcTime"
-              }
-            }
-          }
-        }
-      ]
-    },
-    "AlertList": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/Alert"
-      }
-    },
-    "Detection": {
-      "type": "object",
-      "properties": {
-        "class_name": {
-          "type": "string"
-        },
-        "confidence": {
-          "type": "number"
-        },
-        "bbox": {
-          "description": "탐지 위치. 첨부에 REST 좌표의 자료형·배열 순서·단위 예시가 없어 값 형식을 제한하지 않는다."
-        },
-        "detected_at": {
-          "$ref": "#/$defs/UtcTime"
-        }
-      },
-      "required": [
-        "class_name",
-        "confidence",
-        "bbox",
-        "detected_at"
-      ]
+      "title": "경보 목록 항목",
+      "description": "경보 목록에서 한 건을 구성하는 항목입니다."
     },
     "AlertDetail": {
-      "allOf": [
-        {
-          "$ref": "#/$defs/Alert"
-        },
-        {
-          "type": "object",
-          "properties": {
-            "detection": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/Detection"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "required": [
-            "detection"
-          ]
-        }
-      ],
-      "description": "경보 필드와 detection이 같은 객체의 최상위에 있다."
-    },
-    "Device": {
-      "type": "object",
       "properties": {
-        "device_id": {
+        "alert_id": {
           "type": "string",
-          "minLength": 1
-        },
-        "device_name": {
-          "type": "string"
+          "title": "Alert Id",
+          "description": "처리한 경보의 ID"
         },
         "status": {
           "type": "string",
-          "description": "DB에 저장된 장치 연결 상태. ONLINE 예시, OFFLINE 판정 기준과 전체 열거값은 별도 확인."
+          "title": "Status",
+          "description": "현재 경보 상태 · WARN은 발생, CLEARED는 해제"
         },
-        "last_seen": {
+        "device_id": {
+          "type": "string",
+          "title": "Device Id",
+          "description": "경보를 보낸 장치 ID"
+        },
+        "detection_id": {
+          "type": "string",
+          "title": "Detection Id",
+          "description": "연결된 탐지 기록 ID"
+        },
+        "event_type": {
+          "type": "string",
+          "title": "Event Type",
+          "description": "경보 유형 · fire는 화염, smoke는 연기"
+        },
+        "triggered_at": {
+          "type": "string",
+          "title": "Triggered At",
+          "description": "경보 발생 시각 · UTC"
+        },
+        "cleared_at": {
           "anyOf": [
             {
-              "$ref": "#/$defs/UtcTime"
+              "type": "string"
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Cleared At",
+          "description": "경보 해제 시각 · UTC · 해제 전에는 null"
+        },
+        "acknowledged_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Acknowledged At",
+          "description": "관리자 확인 시각 · UTC · 확인 전에는 null"
+        },
+        "detection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DetectionInput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "경보와 연결된 감지 유형, 신뢰도, 탐지 좌표와 시각"
+        }
+      },
+      "type": "object",
+      "required": [
+        "alert_id",
+        "status",
+        "device_id",
+        "detection_id",
+        "event_type",
+        "triggered_at",
+        "cleared_at",
+        "acknowledged_at",
+        "detection"
+      ],
+      "title": "경보 상세 정보",
+      "description": "경보 한 건과 연결된 탐지 상세 정보입니다."
+    },
+    "DetectionInput": {
+      "properties": {
+        "detection_id": {
+          "type": "string",
+          "minLength": 1,
+          "title": "Detection Id",
+          "description": "탐지 기록의 고유 ID"
+        },
+        "class_name": {
+          "type": "string",
+          "enum": [
+            "fire",
+            "smoke"
+          ],
+          "title": "Class Name",
+          "description": "감지 대상 · fire는 화염, smoke는 연기"
+        },
+        "confidence": {
+          "type": "number",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "description": "0~1 사이의 탐지 신뢰도"
+        },
+        "bbox": {
+          "prefixItems": [
+            {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0
+            },
+            {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0
+            },
+            {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0
+            },
+            {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0
+            }
+          ],
+          "type": "array",
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Bbox",
+          "description": "탐지 영역 · 왼쪽, 위, 오른쪽, 아래 순서의 0~1 비율 좌표"
+        },
+        "detected_at": {
+          "type": "string",
+          "format": "date-time",
+          "title": "Detected At",
+          "description": "장치에서 대상을 감지한 시각 · 시간대 포함"
+        }
+      },
+      "type": "object",
+      "required": [
+        "detection_id",
+        "class_name",
+        "confidence",
+        "bbox",
+        "detected_at"
+      ],
+      "title": "탐지 상세 정보",
+      "description": "JetRover가 감지한 대상과 영상 속 위치입니다."
+    },
+    "DeviceStatus": {
+      "properties": {
+        "device_id": {
+          "type": "string",
+          "title": "Device Id",
+          "description": "장치의 고유 ID"
+        },
+        "device_name": {
+          "type": "string",
+          "title": "Device Name",
+          "description": "등록된 장치 이름"
+        },
+        "status": {
+          "type": "string",
+          "title": "Status",
+          "description": "마지막 상태 신호 수신 시각을 기준으로 판단한 연결 상태"
+        },
+        "last_seen": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Seen",
+          "description": "마지막 상태 신호 수신 시각 · UTC"
         },
         "model_version": {
           "anyOf": [
@@ -194,7 +266,9 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Model Version",
+          "description": "장치의 AI 모델 버전"
         },
         "camera_status": {
           "anyOf": [
@@ -205,7 +279,8 @@
               "type": "null"
             }
           ],
-          "description": "마지막 보고값. ERROR 예시, 보고 이력이 없으면 null 가능."
+          "title": "Camera Status",
+          "description": "장치가 마지막으로 보고한 카메라 상태"
         },
         "inference_fps": {
           "anyOf": [
@@ -215,7 +290,9 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Inference Fps",
+          "description": "초당 추론 프레임 수"
         },
         "cpu_usage": {
           "anyOf": [
@@ -225,7 +302,9 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Cpu Usage",
+          "description": "CPU 사용률 · %"
         },
         "memory_usage": {
           "anyOf": [
@@ -235,7 +314,9 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Memory Usage",
+          "description": "메모리 사용률 · %"
         },
         "temperature": {
           "anyOf": [
@@ -245,83 +326,260 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Temperature",
+          "description": "장치 온도 · °C"
         }
       },
+      "type": "object",
       "required": [
         "device_id",
         "device_name",
         "status",
         "last_seen",
-        "model_version",
-        "camera_status",
-        "inference_fps",
-        "cpu_usage",
-        "memory_usage",
-        "temperature"
+        "model_version"
       ],
-      "description": "장치 목록과 상세가 공유하는 최신 장치 상태. 미측정 null과 숫자 0을 구분한다."
+      "title": "장치 상태 조회 결과",
+      "description": "등록된 장치와 가장 최근에 저장된 상태 정보입니다."
     },
-    "DeviceList": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/Device"
-      }
-    },
-    "Acknowledgement": {
-      "type": "object",
+    "AlertAckResult": {
       "properties": {
         "alert_id": {
           "type": "string",
-          "minLength": 1
+          "title": "Alert Id",
+          "description": "처리한 경보의 ID"
         },
         "status": {
           "type": "string",
-          "enum": [
-            "WARN",
-            "CLEARED"
-          ]
+          "title": "Status",
+          "description": "현재 경보 상태 · WARN은 발생, CLEARED는 해제"
         },
         "acknowledged_at": {
-          "$ref": "#/$defs/UtcTime"
+          "type": "string",
+          "title": "Acknowledged At",
+          "description": "최초 관리자 확인 시각 · UTC"
         }
       },
+      "type": "object",
       "required": [
         "alert_id",
         "status",
         "acknowledged_at"
       ],
-      "description": "관리자 확인 성공. 재호출 시에도 최초 확인 시각을 반환한다."
+      "title": "관리자 경보 확인 결과",
+      "description": "관리자가 경보를 확인한 결과입니다."
+    },
+    "MonitoringStatus": {
+      "properties": {
+        "devices": {
+          "$ref": "#/$defs/MonitoringDeviceCounts",
+          "description": "장치 상태 집계"
+        },
+        "alerts": {
+          "$ref": "#/$defs/MonitoringAlertCounts",
+          "description": "경보 상태 집계"
+        }
+      },
+      "type": "object",
+      "required": [
+        "devices",
+        "alerts"
+      ],
+      "title": "종합 관제 상태"
+    },
+    "MonitoringDeviceCounts": {
+      "properties": {
+        "total": {
+          "type": "integer",
+          "title": "Total",
+          "description": "등록 장치 수"
+        },
+        "online": {
+          "type": "integer",
+          "title": "Online",
+          "description": "ONLINE으로 판단한 장치 수"
+        },
+        "offline": {
+          "type": "integer",
+          "title": "Offline",
+          "description": "OFFLINE으로 판단한 장치 수"
+        },
+        "camera_errors": {
+          "type": "integer",
+          "title": "Camera Errors",
+          "description": "마지막 카메라 상태가 ERROR인 장치 수"
+        }
+      },
+      "type": "object",
+      "required": [
+        "total",
+        "online",
+        "offline",
+        "camera_errors"
+      ],
+      "title": "장치 상태 집계"
+    },
+    "MonitoringAlertCounts": {
+      "properties": {
+        "total": {
+          "type": "integer",
+          "title": "Total",
+          "description": "저장된 전체 경보 수"
+        },
+        "warn": {
+          "type": "integer",
+          "title": "Warn",
+          "description": "현재 WARN 상태인 경보 수"
+        },
+        "cleared": {
+          "type": "integer",
+          "title": "Cleared",
+          "description": "현재 CLEARED 상태인 경보 수"
+        }
+      },
+      "type": "object",
+      "required": [
+        "total",
+        "warn",
+        "cleared"
+      ],
+      "title": "경보 상태 집계"
+    },
+    "AlertStatistics": {
+      "properties": {
+        "total": {
+          "type": "integer",
+          "title": "Total",
+          "description": "전체 경보 건수"
+        },
+        "by_type": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object",
+          "title": "By Type",
+          "description": "화염·연기 등 감지 유형별 경보 건수"
+        },
+        "acknowledged": {
+          "type": "integer",
+          "title": "Acknowledged",
+          "description": "관리자가 확인한 경보 건수"
+        },
+        "unacknowledged": {
+          "type": "integer",
+          "title": "Unacknowledged",
+          "description": "관리자가 아직 확인하지 않은 경보 건수"
+        }
+      },
+      "type": "object",
+      "required": [
+        "total",
+        "by_type",
+        "acknowledged",
+        "unacknowledged"
+      ],
+      "title": "경보 통계 응답",
+      "description": "저장된 전체 경보를 기준으로 집계한 통계입니다."
     },
     "ApiError": {
-      "type": "object",
       "properties": {
         "detail": {
-          "oneOf": [
+          "anyOf": [
             {
               "type": "string"
             },
             {
-              "type": "array",
               "items": {
-                "type": "object",
-                "properties": {
-                  "msg": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "msg"
-                ]
-              }
+                "$ref": "#/$defs/ValidationIssue"
+              },
+              "type": "array"
             }
-          ]
+          ],
+          "title": "Detail",
+          "description": "오류 안내 문구 또는 입력값 검증 오류 목록"
         }
       },
+      "type": "object",
       "required": [
         "detail"
       ],
-      "description": "오류 목록의 추가 필드는 허용한다. UI는 각 항목의 msg를 읽는다."
+      "title": "API 오류 응답",
+      "description": "경보 요청을 처리할 수 없을 때 반환하는 오류 정보입니다."
+    },
+    "ValidationIssue": {
+      "properties": {
+        "loc": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "type": "array",
+          "title": "Loc",
+          "description": "오류가 발생한 입력 위치"
+        },
+        "msg": {
+          "type": "string",
+          "title": "Msg",
+          "description": "오류 원인 안내"
+        },
+        "type": {
+          "type": "string",
+          "title": "Type",
+          "description": "검증 오류 유형"
+        },
+        "input": {
+          "title": "Input",
+          "description": "검증에 실패한 입력값"
+        },
+        "ctx": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ctx",
+          "description": "오류에 대한 추가 정보"
+        }
+      },
+      "type": "object",
+      "required": [
+        "loc",
+        "msg",
+        "type"
+      ],
+      "title": "입력값 오류 항목",
+      "description": "입력값 검증에서 발견한 오류 한 건입니다."
+    },
+    "AlertList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AlertListItem"
+      }
+    },
+    "DeviceList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DeviceStatus"
+      }
+    },
+    "Device": {
+      "$ref": "#/$defs/DeviceStatus"
+    },
+    "Acknowledgement": {
+      "$ref": "#/$defs/AlertAckResult"
+    },
+    "Detection": {
+      "$ref": "#/$defs/DetectionInput"
     }
   }
 }
