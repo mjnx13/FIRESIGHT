@@ -1,0 +1,204 @@
+
+/**
+ * Monitoring Reducer
+ * D-14: 관리자 관제 공통 상태 관리
+ */
+
+// 1. Action Type 정의
+export const ACTION_TYPES = {
+  SET_LOADING: "SET_LOADING",
+  SET_ERROR: "SET_ERROR",
+  SET_SNAPSHOT: "SET_SNAPSHOT",
+  UPSERT_ALERT: "UPSERT_ALERT",
+  UPDATE_DEVICE: "UPDATE_DEVICE",
+  UPDATE_DETECTION: "UPDATE_DETECTION",
+  UPDATE_PERFORMANCE: "UPDATE_PERFORMANCE",
+  UPDATE_HEALTH: "UPDATE_HEALTH",
+  SET_CONNECTION_STATUS: "SET_CONNECTION_STATUS",
+  RESET_STATE: "RESET_STATE",
+};
+
+// 2. 초기 상태 정의
+export const createInitialState = () => ({
+  devices: [],
+  alerts: [],
+  detections: {},
+  performance: {},
+
+  connectionState: {
+    status: "DISCONNECTED",
+    isStale: true,
+  },
+
+  lastUpdatedAt: null,
+  processedEventIds: new Set(),
+
+  isLoading: false,
+  error: null,
+  hasSnapshot: false,
+});
+
+export const initialState = createInitialState();
+
+// 3. 공통 데이터 추가 및 갱신 함수
+function upsertById(items, data, key) {
+  const exists = items.some(
+    (item) => item[key] === data[key]
+  );
+
+  if (!exists) {
+    return [...items, data];
+  }
+
+  return items.map((item) =>
+    item[key] === data[key]
+      ? { ...item, ...data }
+      : item
+  );
+}
+
+// 4. Reducer
+export function monitoringReducer(state, action) {
+  const { type, payload, meta } = action;
+
+  const eventId = meta?.eventId;
+  const updatedAt = meta?.receivedAt;
+
+  // 이미 처리한 이벤트는 무시
+  if (
+    eventId &&
+    state.processedEventIds.has(eventId)
+  ) {
+    return state;
+  }
+
+  let nextState;
+
+  switch (type) {
+    case ACTION_TYPES.SET_LOADING:
+      return {
+        ...state,
+        isLoading: payload,
+      };
+
+    case ACTION_TYPES.SET_ERROR:
+      return {
+        ...state,
+        error: payload,
+      };
+
+    case ACTION_TYPES.SET_SNAPSHOT:
+      return {
+        ...state,
+        devices: payload.devices,
+        alerts: payload.alerts,
+        detections:
+          payload.detections ?? state.detections,
+        performance:
+          payload.performance ?? state.performance,
+        lastUpdatedAt:
+          updatedAt ?? state.lastUpdatedAt,
+        isLoading: false,
+        hasSnapshot: true,
+        error: null,
+      };
+
+    case ACTION_TYPES.UPSERT_ALERT:
+      nextState = {
+        ...state,
+        alerts: upsertById(
+          state.alerts,
+          payload,
+          "alertId"
+        ),
+      };
+      break;
+
+    case ACTION_TYPES.UPDATE_DEVICE:
+      nextState = {
+        ...state,
+        devices: upsertById(
+          state.devices,
+          payload,
+          "deviceId"
+        ),
+      };
+      break;
+
+    case ACTION_TYPES.UPDATE_DETECTION:
+      nextState = {
+        ...state,
+        detections: {
+          ...state.detections,
+          [payload.deviceId]: payload,
+        },
+      };
+      break;
+
+    case ACTION_TYPES.UPDATE_PERFORMANCE:
+      nextState = {
+        ...state,
+        performance: {
+          ...state.performance,
+          [payload.deviceId]: payload,
+        },
+      };
+      break;
+
+    case ACTION_TYPES.UPDATE_HEALTH:
+      nextState = {
+        ...state,
+        devices: upsertById(
+          state.devices,
+          payload.device,
+          "deviceId"
+        ),
+        performance: payload.performance
+          ? {
+              ...state.performance,
+              [payload.device.deviceId]:
+                payload.performance,
+            }
+          : state.performance,
+      };
+      break;
+
+    case ACTION_TYPES.SET_CONNECTION_STATUS:
+      return {
+        ...state,
+        connectionState: {
+          ...state.connectionState,
+          ...payload,
+        },
+      };
+
+    case ACTION_TYPES.RESET_STATE:
+      return createInitialState();
+
+    default:
+      return state;
+  }
+
+  // 처리한 Event ID 기록
+  const processedEventIds = new Set(
+    state.processedEventIds
+  );
+
+  if (eventId) {
+    processedEventIds.add(eventId);
+  }
+
+  return {
+    ...nextState,
+    processedEventIds,
+    lastUpdatedAt:
+      updatedAt ?? state.lastUpdatedAt,
+  };
+}
+
+// 5. 활성 경보 조회 Selector
+export function selectActiveAlerts(state) {
+  return state.alerts.filter(
+    (alert) => alert.alertState === "WARN"
+  );
+}
