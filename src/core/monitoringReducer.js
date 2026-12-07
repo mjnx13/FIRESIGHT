@@ -199,6 +199,6 @@ export function monitoringReducer(state, action) {
 // 5. 활성 경보 조회 Selector
 export function selectActiveAlerts(state) {
   return state.alerts.filter(
-    (alert) => alert.alertState === "WARN"
+    (alert) => alert.status === "WARN"
   );
 }
