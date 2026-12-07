@@ -48,11 +48,11 @@ function mapDevice(row) {
     status: row.status,
     lastSeen: row.last_seen,
     modelVersion: row.model_version,
-    cameraStatus: row.camera_status,
-    inferenceFps: row.inference_fps,
-    cpuUsage: row.cpu_usage,
-    memoryUsage: row.memory_usage,
-    temperature: row.temperature,
+    cameraStatus: row.camera_status ?? null,
+    inferenceFps: row.inference_fps ?? null,
+    cpuUsage: row.cpu_usage ?? null,
+    memoryUsage: row.memory_usage ?? null,
+    temperature: row.temperature ?? null,
   }
 }
 
@@ -63,13 +63,18 @@ export function toAlertList(value) {
 export function toAlertDetail(value) {
   const row = validateRest('AlertDetail', value)
   const detection = row.detection
+
   return {
     ...mapAlert(row),
+
     detection: detection === null ? null : {
+      detectionId: detection.detection_id,
       className: detection.class_name,
       confidence: detection.confidence,
-      // The REST contract leaves the bbox representation and units open.
-      bbox: structuredClone(detection.bbox),
+
+      // Normalized [left, top, right, bottom]
+      bbox: [...detection.bbox],
+
       detectedAt: detection.detected_at,
     },
   }
@@ -89,5 +94,34 @@ export function toAcknowledgement(value) {
     alertId: row.alert_id,
     status: row.status,
     acknowledgedAt: row.acknowledged_at,
+  }
+}
+
+export function toMonitoringStatus(value) {
+  const row = validateRest('MonitoringStatus', value)
+
+  return {
+    devices: {
+      total: row.devices.total,
+      online: row.devices.online,
+      offline: row.devices.offline,
+      cameraErrors: row.devices.camera_errors,
+    },
+    alerts: {
+      total: row.alerts.total,
+      warn: row.alerts.warn,
+      cleared: row.alerts.cleared,
+    },
+  }
+}
+
+export function toStatistics(value) {
+  const row = validateRest('AlertStatistics', value)
+
+  return {
+    total: row.total,
+    byType: { ...row.by_type },
+    acknowledged: row.acknowledged,
+    unacknowledged: row.unacknowledged,
   }
 }
