@@ -6,6 +6,64 @@ function jsonError(status, detail, headers) {
   return Response.json({ detail }, { status, headers })
 }
 
+// 종합 관제 상태 집계
+function buildMonitoringStatus(devices, alerts) {
+  return {
+    devices: {
+      total: devices.length,
+
+      online: devices.filter(
+        device => device.status === 'ONLINE'
+      ).length,
+
+      offline: devices.filter(
+        device => device.status === 'OFFLINE'
+      ).length,
+
+      camera_errors: devices.filter(
+        device => device.camera_status === 'ERROR'
+      ).length,
+    },
+
+    alerts: {
+      total: alerts.length,
+
+      warn: alerts.filter(
+        alert => alert.status === 'WARN'
+      ).length,
+
+      cleared: alerts.filter(
+        alert => alert.status === 'CLEARED'
+      ).length,
+    },
+  }
+}
+
+// 경보 통계 집계
+function buildStatistics(alerts) {
+  const byType = {
+    fire: 0,
+    smoke: 0,
+  }
+
+  for (const alert of alerts) {
+    const type = alert.event_type
+
+    byType[type] = (byType[type] ?? 0) + 1
+  }
+
+  const acknowledged = alerts.filter(
+    alert => alert.acknowledged_at != null
+  ).length
+
+  return {
+    total: alerts.length,
+    by_type: byType,
+    acknowledged,
+    unacknowledged: alerts.length - acknowledged,
+  }
+}
+
 export function createMockHandler(scenario = 'normal', {
   baseUrl = '/api/v1',
   now = () => new Date().toISOString(),
@@ -17,9 +75,60 @@ export function createMockHandler(scenario = 'normal', {
     signal?.throwIfAborted()
     const path = new URL(url, LOCAL_ORIGIN).pathname
     if (!path.startsWith(root)) return jsonError(404, '경로를 찾을 수 없습니다.')
+    
     const parts = path.slice(root.length).split('/')
     const [resource, encodedId, action] = parts
-    if (resource !== 'devices' && resource !== 'alerts') return jsonError(404, '경로를 찾을 수 없습니다.')
+
+    // 종합 관제 상태 조회
+    // GET /api/v1/monitoring/status
+    if (
+      resource === 'monitoring' &&
+      parts.length === 2 &&
+      encodedId === 'status'
+    ) {
+      if (method !== 'GET') {
+        return jsonError(
+          405,
+          '허용되지 않는 메서드입니다.',
+          { Allow: 'GET' }
+        )
+      }
+
+      return Response.json(
+        buildMonitoringStatus(devices, alerts)
+      )
+    }
+
+    // 경보 통계 조회
+    // GET /api/v1/statistics
+    if (
+      resource === 'statistics' &&
+      parts.length === 1
+    ) {
+      if (method !== 'GET') {
+        return jsonError(
+          405,
+          '허용되지 않는 메서드입니다.',
+          { Allow: 'GET' }
+        )
+      }
+
+      return Response.json(
+        buildStatistics(alerts)
+      )
+    }
+
+    // 기존 devices 및 alerts 리소스 검증
+    if (
+      resource !== 'devices' &&
+      resource !== 'alerts'
+    ) {
+      return jsonError(
+        404,
+        '경로를 찾을 수 없습니다.'
+      )
+    }
+
     const ack = resource === 'alerts' && parts.length === 3 && action === 'ack'
     if (parts.length > 2 && !ack) return jsonError(404, '경로를 찾을 수 없습니다.')
     const allowedMethod = ack ? 'PATCH' : 'GET'
