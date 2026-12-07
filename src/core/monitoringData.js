@@ -10,6 +10,22 @@ export function createMonitoringData(client) {
     getDevices: () => client.getDevices().then(toDeviceList),
     getDeviceDetail: id => client.getDeviceDetail(id).then(toDevice),
     acknowledgeAlert: id => client.acknowledgeAlert(id).then(toAcknowledgement),
+    getSnapshot: async () => {
+      const [devices, alerts] = await Promise.all([
+        client.getDevices().then(toDeviceList),
+        client.getAlerts().then(toAlertList),
+      ]);
+
+      return {
+        devices,
+        alerts,
+      };
+    },
+    getMonitoringStatus: () =>
+      client.getMonitoringStatus(),
+
+    getStatistics: () =>
+      client.getStatistics(),
   }
 }
 
