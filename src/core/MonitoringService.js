@@ -204,7 +204,7 @@ export class MonitoringService {
           payload: {
             ...payload,
             eventId,
-            alertState:
+            status:
               type === "ALERT"
                 ? "WARN"
                 : "CLEARED",
@@ -259,8 +259,7 @@ export class MonitoringService {
     });
 
     try {
-      const snapshot =
-        await this.apiClient.getOverview();
+      const snapshot = await this.apiClient.getSnapshot();
 
       if (
         this.disposed ||
