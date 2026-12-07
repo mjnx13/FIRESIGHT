@@ -151,6 +151,14 @@ export class ApiClient {
   async acknowledgeAlert(alertId) {
     return this.request('alerts/' + encodeId(alertId, '경보') + '/ack', { method: 'PATCH' })
   }
+
+  getMonitoringStatus() {
+   return this.request("monitoring/status");
+  }
+
+  getStatistics() {
+    return this.request("statistics");
+  }
 }
 
 export const apiClient = new ApiClient()
