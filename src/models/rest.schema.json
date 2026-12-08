@@ -36,6 +36,11 @@
           "title": "Triggered At",
           "description": "경보 발생 시각 · UTC"
         },
+        "triggered_at_display": {
+          "type": "string",
+          "title": "Triggered At Display",
+          "description": "경보 발생 시각 · KST 표시용"
+        },
         "cleared_at": {
           "anyOf": [
             {
