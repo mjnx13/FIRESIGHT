@@ -17,6 +17,7 @@ export const CONNECTION_STATUS = Object.freeze({
 });
 
 export const INTERNAL_EVENT = Object.freeze({
+  CONNECTION_ESTABLISHED: "CONNECTION_ESTABLISHED",
   CONNECTION_LOST: "CONNECTION_LOST",
   CONNECTION_RESTORED: "CONNECTION_RESTORED",
 });
@@ -86,13 +87,12 @@ export class WebSocketClient {
 
         console.info("[WebSocket] 연결 성공");
 
-        // 최초 연결과 장애 복구를 구분
-        if (wasDisconnected) {
-          this.#emit({
-            type: INTERNAL_EVENT.CONNECTION_RESTORED,
-            timestamp: new Date().toISOString(),
-          });
-        }
+        this.#emit({
+          type: wasDisconnected
+            ? INTERNAL_EVENT.CONNECTION_RESTORED
+            : INTERNAL_EVENT.CONNECTION_ESTABLISHED,
+          timestamp: new Date().toISOString(),
+        });
       };
 
       // 2. 실시간 메시지 수신
