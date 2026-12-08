@@ -1,26 +1,28 @@
 
-/**
- * Monitoring Context
- * D-14: React 공통 상태 제공
- */
-
 import {
   createContext,
   useContext,
   useReducer,
   useMemo,
+  useEffect,
+  useRef,
+  useCallback,
 } from "react";
 
 import {
   createInitialState,
   monitoringReducer,
   selectActiveAlerts,
-} from "./monitoringReducer";
+} from "./monitoringReducer.js";
 
+import { apiClient } from "../core/ApiClient.js";
+import { monitoringData } from "../core/monitoringData.js";
+import { MonitoringService } from "../core/MonitoringService.js";
+import { WebSocketClient } from "../core/WebSocketClient.js";
+import { MockWebSocket } from "../mocks/mockWebSocket.js";
 
 // 1. Context 생성
 const MonitoringContext = createContext(null);
-
 
 // 2. Provider 정의
 export function MonitoringProvider({ children }) {
@@ -30,19 +32,56 @@ export function MonitoringProvider({ children }) {
     createInitialState
   );
 
+  const serviceRef = useRef(null);
+
+  // 3. 서비스 생명주기 관리
+  useEffect(() => {
+    const socket = apiClient.useMock
+      ? new MockWebSocket()
+      : new WebSocketClient();
+
+    const service = new MonitoringService(
+      monitoringData,
+      socket,
+      dispatch
+    );
+
+    serviceRef.current = service;
+
+    void service.initialize();
+
+    // Provider 종료 시 서비스 정리
+    return () => {
+      service.dispose();
+
+      if (serviceRef.current === service) {
+        serviceRef.current = null;
+      }
+    };
+  }, [dispatch]);
+
+  // 4. 수동 데이터 새로고침
+  const refreshData = useCallback(() => {
+    return serviceRef.current?.refreshData();
+  }, []);
+
+  // 5. 활성 경보 Selector
   const activeAlerts = useMemo(
     () => selectActiveAlerts(state),
     [state.alerts]
   );
 
+  // 6. Context 공통 데이터
   const value = useMemo(
     () => ({
       state,
       dispatch,
       activeAlerts,
       activeAlertCount: activeAlerts.length,
+      refreshData,
+      isMock: apiClient.useMock,
     }),
-    [state, dispatch, activeAlerts]
+    [state, dispatch, activeAlerts, refreshData]
   );
 
   return (
@@ -52,8 +91,7 @@ export function MonitoringProvider({ children }) {
   );
 }
 
-
-// 3. 공통 상태 접근 Hook
+// 7. 공통 상태 접근 Hook
 export function useMonitoring() {
   const context = useContext(MonitoringContext);
 
