@@ -1,63 +1,42 @@
-import { useMonitoring } from "../core/MonitoringContext";
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMonitoring } from '../core/MonitoringContext';
+import { monitoringData } from '../core/monitoringData.js';
+
+import StatusCard from '../components/common/StatusCard';
+import AlertBanner from '../components/common/AlertBanner';
+import DeviceCard from '../components/common/DeviceCard';
+import EventTable from '../components/common/EventTable';
+import EventDetailModal from '../components/common/EventDetailModal';
+
+import { formatTime, isStale } from '../components/common/format.js';
 
 export default function OverviewPage() {
-  const { state, activeAlertCount } = useMonitoring();
 
+  const { state, activeAlerts, activeAlertCount } = useMonitoring();
+  const [selectedId, setSelectedId] = useState(null);
   const { devices, alerts, hasSnapshot } = state;
 
-  const onlineCount = devices.filter(
-    (device) => device.status === "ONLINE"
-  ).length;
+  const stale = isStale(state);
+  const recentAlerts = [...alerts].sort((a,b) => (Date.parse(b.triggeredAt) || 0) - (Date.parse(a.triggeredAt) || 0)).slice(0,5);
+  const selected = alerts.find(a => a.alertId === selectedId);
+  const revision = JSON.stringify([selected?.status, selected?.alertState, selected?.clearedAt, selected?.acknowledgedAt]);
 
-  const metrics = [
-    {
-      label: "등록 장치",
-      value: `${devices.length}대`,
-    },
-    {
-      label: "연결 장치",
-      value: `${onlineCount}대`,
-    },
-    {
-      label: "활성 경보",
-      value: `${activeAlertCount}건`,
-    },
-    {
-      label: "조회 경보",
-      value: `${alerts.length}건`,
-    },
-  ];
+  return <section><h1>Overview</h1><p className="page-description">전체 시스템 및 최근 위험 이벤트 요약</p>
 
-  return (
-    <section>
-      <h1>Overview</h1>
-      <p className="page-description">
-        전체 시스템 및 최근 위험 이벤트 요약
-      </p>
+    <AlertBanner alerts={activeAlerts} hasSnapshot={hasSnapshot} stale={stale} showLink />
+    <div className="kpi-grid">
+      <StatusCard label="등록 장치" value={`${devices.length}대`} known={hasSnapshot} note={stale ? '최신 상태 미확인' : null} />
+      <StatusCard label="연결 장치" value={`${devices.filter(d => d.status === 'ONLINE').length}대`} known={hasSnapshot} />
+      <StatusCard label="활성 경보" value={`${activeAlertCount}건`} known={hasSnapshot} tone={activeAlertCount > 0 ? 'red' : ''} />
+      <StatusCard label="조회 경보" value={`${alerts.length}건`} known={hasSnapshot} />
+    </div>
+    <div className="overview-columns">
+      <div className="panel"><div className="detail-heading"><h2>최근 이벤트</h2><Link to="/events" className="component-link">전체 보기</Link></div><EventTable alerts={recentAlerts} hasSnapshot={hasSnapshot} onSelect={setSelectedId} /></div>
+      <div>{devices.length ? <DeviceCard device={devices[0]} stale={stale} /> : <div className="panel"><h2>장치 상태</h2><p>{hasSnapshot ? '등록된 장치가 없습니다.' : '장치 상태 미확인'}</p></div>}{devices.length > 1 && <Link to="/devices" className="component-link">전체 장치 보기</Link>}</div>
+    </div>
+    <p className="component-note">마지막 갱신: {formatTime(state.lastUpdatedAt)}</p>
 
-      {activeAlertCount > 0 && (
-        <div className="alert-banner">
-          ⚠ 활성 위험 경보 {activeAlertCount}건
-        </div>
-      )}
-
-      <div className="kpi-grid">
-        {metrics.map((metric) => (
-          <div className="kpi-card" key={metric.label}>
-            <span>{metric.label}</span>
-            <strong>
-              {hasSnapshot ? metric.value : "—"}
-            </strong>
-          </div>
-        ))}
-      </div>
-
-      <div className="panel">
-        <h2>시스템 정보</h2>
-        <p>
-          마지막 갱신: {state.lastUpdatedAt ?? "N/A"}
-        </p>
-      </div>
-    </section>
-  );
+    {selectedId && <EventDetailModal alertId={selectedId} revision={revision} stale={stale} loadDetail={monitoringData.getAlertDetail} onClose={() => setSelectedId(null)} />}
+  </section>;
 }
