@@ -1,395 +1,189 @@
+import { ACTION_TYPES } from './monitoringReducer.js';
 
-/**
- * Monitoring Service
- * D-15: 데이터 검증 및 이벤트 처리
- */
+const STATE_EVENTS = new Set(['ALERT', 'CLEARED', 'HEALTH', 'ACKNOWLEDGED']);
+const isId = v => typeof v === 'string' && v.trim().length > 0;
+const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-import {
-  ACTION_TYPES,
-} from "./monitoringReducer.js";
+// monitoringData supplies validated camelCase lists. This adapter's getOverview returns list data, not aggregate counts.
+export function createSnapshotSource(monitoringData) {
+  return {
+    async getOverview() {
+      const [devices, alerts] = await Promise.all([
+        monitoringData.getDevices(), monitoringData.getAlerts(),
+      ]);
+      return { devices, alerts };
+    },
+  };
+}
 
-const EVENT_TYPES = new Set([
-  "ALERT",
-  "CLEARED",
-  "DETECTION",
-  "HEALTH",
-  "CONNECTION_ESTABLISHED",
-  "CONNECTION_LOST",
-  "CONNECTION_RESTORED",
-]);
+// DETECTION is a candidate interface, not a confirmed live server capability.
+export function normalizeDetection(payload, source) {
+  if (!isRecord(payload)) return null;
+  const deviceId = payload.deviceId ?? payload.device_id;
+  const detectedAt = payload.detectedAt ?? payload.detected_at;
+  if (!isId(deviceId) || typeof detectedAt !== 'string' || !Number.isFinite(Date.parse(detectedAt)) || !Array.isArray(payload.detections)) return null;
+  const detections = [];
+  for (const row of payload.detections) {
+    if (!isRecord(row)) return null;
+    const className = row.className ?? row.class_name;
+    const { confidence } = row;
+    if (typeof className !== 'string' || !['fire', 'smoke'].includes(className.toLowerCase()) || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) return null;
+    const bbox = row.bbox ?? row.bbox_xyxy ?? null;
+    if (bbox !== null && (!Array.isArray(bbox) || bbox.length !== 4 || !bbox.every(Number.isFinite) || bbox[2] < bbox[0] || bbox[3] < bbox[1])) return null;
+    if (source === 'MOCK' && bbox?.some(v => v < 0 || v > 1)) return null;
+    detections.push({ detectionId: row.detectionId ?? row.detection_id ?? null, className, confidence, bbox });
+  }
+  return { deviceId, detectedAt, detections, source, coordinateUnits: source === 'MOCK' ? 'normalized' : null, temporal: payload.temporal ?? null };
+}
 
 export class MonitoringService {
-  constructor(apiClient, wsClient, dispatch) {
+  constructor(apiClient, wsClient, dispatch, { isMock = false } = {}) {
     this.apiClient = apiClient;
     this.wsClient = wsClient;
     this.dispatch = dispatch;
-
-    this.unsubscribe = null;
+    this.isMock = isMock;
     this.initialized = false;
     this.disposed = false;
-
-    this.isSyncing = false;
     this.isConnected = false;
-    this.eventBuffer = [];
-
-    // 이전 API 요청 결과 반영 방지
-    this.requestVersion = 0;
-
+    this.isSyncing = false;
+    this.connectionStatus = 'DISCONNECTED';
+    this.requested = false;
+    this.running = null;
+    this.unsubscribe = null;
+    this.latestDetections = {};
     this.handleEvent = this.handleEvent.bind(this);
   }
 
-  // 1. 서비스 초기화
   async initialize() {
-    if (this.initialized || this.disposed) {
-      return;
-    }
-
+    if (this.initialized || this.disposed) return;
     this.initialized = true;
-    this.isSyncing = true;
-
-    this.setConnectionStatus("CONNECTING", true);
-
+    this.setConnectionStatus('CONNECTING', true);
     try {
-      this.unsubscribe = this.wsClient.subscribe(
-        this.handleEvent
-      );
-
+      this.unsubscribe = this.wsClient.subscribe(this.handleEvent);
       this.wsClient.connect();
-
-      await this.refreshData();
+      if (!this.isConnected && this.wsClient.connectionStatus === 'DISCONNECTED') {
+        this.setConnectionStatus('DISCONNECTED', true);
+      }
     } catch (error) {
-      if (this.disposed) return;
-
-      this.dispatch({
-        type: ACTION_TYPES.SET_ERROR,
-        payload: error.message,
-      });
-
-      this.setConnectionStatus(
-        "DISCONNECTED",
-        true
-      );
-
-      this.isSyncing = false;
+      this.setConnectionStatus('DISCONNECTED', true);
+      console.warn('[MonitoringService] WebSocket initialization failed', error);
     }
+    // REST can still be read when the WebSocket is not yet open.
+    return this.running ?? this.refreshData();
   }
 
-  // 2. 수신 이벤트 처리
   handleEvent(message) {
     if (this.disposed) return;
-
     let event;
-
-    try {
-      event =
-        typeof message === "string"
-          ? JSON.parse(message)
-          : message;
-    } catch (error) {
-      console.warn(
-        "[MonitoringService] Invalid JSON",
-        error
-      );
-      return;
-    }
-
-    if (!this.validateEvent(event)) {
-      console.warn(
-        "[MonitoringService] Invalid event",
-        event
-      );
-      return;
-    }
-
-    // 내부 통신 이벤트는 즉시 처리
+    try { event = typeof message === 'string' ? JSON.parse(message) : message; }
+    catch { return; }
+    if (!isRecord(event)) return;
     switch (event.type) {
-      case "CONNECTION_LOST":
+      case 'CONNECTION_LOST':
         this.isConnected = false;
-        this.requestVersion += 1;
-        this.isSyncing = false;
-
-        this.dispatch({
-          type: ACTION_TYPES.SET_LOADING,
-          payload: false,
-        });
-
-        this.setConnectionStatus(
-          "DISCONNECTED",
-          true
-        );
+        this.latestDetections = {};
+        this.setConnectionStatus('DISCONNECTED', true);
         return;
-
-      case "CONNECTION_RESTORED":
+      case 'CONNECTION_ESTABLISHED':
+      case 'CONNECTION_RESTORED':
+        if (this.isConnected) return;
         this.isConnected = true;
+        this.latestDetections = {};
         void this.recoverConnection();
         return;
-
-      default:
-        break;
-
-      case "CONNECTION_ESTABLISHED":
-        this.isConnected = true;
-        void this.recoverConnection();
-        return;
+      default: break;
     }
-
-    // 초기 조회 및 재동기화 중 이벤트 임시 저장
-    if (this.isSyncing) {
-      this.eventBuffer.push(event);
-      return;
-    }
-
     if (!this.isConnected) return;
-
-    this.applyEvent(event);
-  }
-
-  // 3. 기본 이벤트 검증
-  validateEvent(event) {
-    if (
-      !event ||
-      typeof event !== "object" ||
-      !EVENT_TYPES.has(event.type)
-    ) {
-      return false;
-    }
-
-    if (
-      event.type === "CONNECTION_ESTABLISHED" ||
-      event.type === "CONNECTION_LOST" ||
-      event.type === "CONNECTION_RESTORED"
-    ) {
-      return true;
-    }
-
-    const { payload, eventId } = event;
-
-    if (
-      !payload ||
-      typeof payload !== "object" ||
-      Array.isArray(payload)
-    ) {
-      return false;
-    }
-
-    const validId = (value) =>
-      typeof value === "string" &&
-      value.trim().length > 0;
-
-    switch (event.type) {
-      case "ALERT":
-      case "CLEARED":
-        return (
-          validId(eventId) &&
-          validId(payload.alertId) &&
-          validId(payload.deviceId)
-        );
-
-      case "DETECTION":
-      case "HEALTH":
-        return validId(payload.deviceId);
-
-      default:
-        return false;
+    const payload = event.data ?? event.payload;
+    if (!isRecord(payload)) return;
+    if (STATE_EVENTS.has(event.type)) {
+      const id = event.type === 'HEALTH'
+        ? payload.device_id ?? payload.deviceId
+        : payload.alert_id ?? payload.alertId;
+      if (!isId(id)) return;
+      // Refresh canonical REST rows rather than applying partial WS updates without ordering metadata.
+      void this.refreshData();
+    } else if (event.type === 'DETECTION') {
+      const frame = normalizeDetection(payload, this.isMock ? 'MOCK' : 'BACKEND');
+      if (!frame) return;
+      this.latestDetections = { ...this.latestDetections, [frame.deviceId]: frame };
+      this.dispatch({ type: ACTION_TYPES.UPDATE_DETECTION, payload: frame, meta: { receivedAt: new Date().toISOString() } });
     }
   }
 
-  // 4. 이벤트 유형별 상태 갱신
-  applyEvent(event) {
-    const { type, payload, eventId } = event;
-
-    const meta = {
-      eventId,
-      receivedAt: new Date().toISOString(),
-    };
-
-    switch (type) {
-      case "ALERT":
-      case "CLEARED":
-        this.dispatch({
-          type: ACTION_TYPES.UPSERT_ALERT,
-          payload: {
-            ...payload,
-            eventId,
-            status:
-              type === "ALERT"
-                ? "WARN"
-                : "CLEARED",
-          },
-          meta,
-        });
-        break;
-
-      case "DETECTION":
-        this.dispatch({
-          type: ACTION_TYPES.UPDATE_DETECTION,
-          payload,
-          meta,
-        });
-        break;
-
-      case "HEALTH": {
-        const { performance, ...device } = payload;
-
-        this.dispatch({
-          type: ACTION_TYPES.UPDATE_HEALTH,
-          payload: {
-            device,
-            performance,
-          },
-          meta,
-        });
-        break;
-      }
-
-      default:
-        break;
-    }
-  }
-
-  // 5. REST API 최신 데이터 조회
-  async refreshData() {
-    if (this.disposed) return false;
-
-    const version = ++this.requestVersion;
-
+  refreshData() {
+    if (this.disposed) return Promise.resolve(false);
+    this.requested = true;
+    if (this.running) return this.running;
     this.isSyncing = true;
-
-    this.dispatch({
-      type: ACTION_TYPES.SET_LOADING,
-      payload: true,
-    });
-
-    this.dispatch({
-      type: ACTION_TYPES.SET_ERROR,
-      payload: null,
-    });
-
-    try {
-      const snapshot = await this.apiClient.getSnapshot();
-
-      if (
-        this.disposed ||
-        version !== this.requestVersion
-      ) {
-        return false;
+    this.dispatch({ type: ACTION_TYPES.SET_LOADING, payload: true });
+    this.dispatch({ type: ACTION_TYPES.SET_ERROR, payload: null });
+    if (this.isConnected) this.setConnectionStatus('SYNCING', true);
+    // Serialize refreshes; events arriving mid-request request one follow-up read.
+    this.running = Promise.resolve().then(async () => {
+      let success = false;
+      while (this.requested && !this.disposed) {
+        this.requested = false;
+        try {
+          const snapshot = await this.apiClient.getOverview();
+          if (this.disposed) return false;
+          if (!Array.isArray(snapshot?.devices) || !Array.isArray(snapshot?.alerts)) throw new Error('Invalid monitoring snapshot.');
+          this.dispatch({
+            type: ACTION_TYPES.SET_SNAPSHOT,
+            payload: {
+              ...snapshot,
+              detections: { ...this.latestDetections },
+              performance: Object.fromEntries(snapshot.devices.map(d => [d.deviceId, {
+                deviceId: d.deviceId, lastSeen: d.lastSeen ?? null,
+                inferenceFps: d.inferenceFps ?? null, cpuUsage: d.cpuUsage ?? null,
+                memoryUsage: d.memoryUsage ?? null, temperature: d.temperature ?? null,
+              }])),
+            },
+            meta: { receivedAt: new Date().toISOString() },
+          });
+          success = true;
+          // SET_SNAPSHOT clears isLoading in the existing reducer.
+          if (this.requested) this.dispatch({ type: ACTION_TYPES.SET_LOADING, payload: true });
+        } catch (error) {
+          if (this.disposed) return false;
+          success = false;
+          this.dispatch({ type: ACTION_TYPES.SET_ERROR, payload: error instanceof Error ? error.message : String(error) });
+        }
       }
-
-      // 임시 Snapshot 검증
-      if (
-        !snapshot ||
-        !Array.isArray(snapshot.devices) ||
-        !Array.isArray(snapshot.alerts)
-      ) {
-        throw new Error(
-          "Invalid monitoring snapshot."
-        );
-      }
-
-      this.dispatch({
-        type: ACTION_TYPES.SET_SNAPSHOT,
-        payload: snapshot,
-        meta: {
-          receivedAt: new Date().toISOString(),
-        },
-      });
-
-      // TODO(D-33, D-34):
-      // 서버 순번/버전 기반 Snapshot 병합 구현
-      this.flushEventBuffer();
-
-      if (this.isConnected) {
-        this.setConnectionStatus(
-          "CONNECTED",
-          false
-        );
-      }
-
-      return true;
-    } catch (error) {
-      if (
-        this.disposed ||
-        version !== this.requestVersion
-      ) {
-        return false;
-      }
-
-      this.dispatch({
-        type: ACTION_TYPES.SET_ERROR,
-        payload: error.message,
-      });
-
-      this.setConnectionStatus(
-        this.isConnected
-          ? "SYNCING"
-          : "DISCONNECTED",
-        true
-      );
-
-      // 기존 데이터 보존
-      // 실패 시 버퍼는 다음 재조회까지 유지
-      return false;
-    } finally {
-      if (
-        !this.disposed &&
-        version === this.requestVersion
-      ) {
+      return success;
+    }).then(success => {
+      if (!this.disposed) {
+        this.running = null;
         this.isSyncing = false;
-
-        this.dispatch({
-          type: ACTION_TYPES.SET_LOADING,
-          payload: false,
-        });
+        this.dispatch({ type: ACTION_TYPES.SET_LOADING, payload: false });
+        this.setConnectionStatus(this.isConnected ? (success ? 'CONNECTED' : 'SYNCING') : this.connectionStatus, !this.isConnected || !success);
+        // If a request arrived between the drain and finalization, do not lose it.
+        if (this.requested) void this.refreshData();
       }
-    }
+      return success;
+    });
+    return this.running;
   }
 
-  // 6. 연결 복구 후 데이터 동기화
-  async recoverConnection() {
-    if (this.disposed) return false;
-
-    this.setConnectionStatus("SYNCING", true);
-
+  recoverConnection() {
+    if (this.disposed) return Promise.resolve(false);
+    this.setConnectionStatus('SYNCING', true);
     return this.refreshData();
   }
 
-  // 7. 임시 저장 이벤트 반영
-  flushEventBuffer() {
-    const events = this.eventBuffer.splice(0);
-
-    for (const event of events) {
-      this.applyEvent(event);
-    }
-  }
-
-  // 8. 통신 상태 변경
   setConnectionStatus(status, isStale) {
-    this.dispatch({
-      type: ACTION_TYPES.SET_CONNECTION_STATUS,
-      payload: {
-        status,
-        isStale,
-      },
-    });
+    this.connectionStatus = status;
+    if (!this.disposed) this.dispatch({ type: ACTION_TYPES.SET_CONNECTION_STATUS, payload: { status, isStale } });
   }
 
-  // 9. 서비스 종료 및 자원 정리
   dispose() {
     if (this.disposed) return;
-
     this.disposed = true;
-    this.requestVersion += 1;
-
-    if (typeof this.unsubscribe === "function") {
-      this.unsubscribe();
-    }
-
+    this.requested = false;
+    this.unsubscribe?.();
     this.unsubscribe = null;
-
     this.wsClient.disconnect();
-
-    this.eventBuffer = [];
-    this.initialized = false;
+    this.latestDetections = {};
     this.isConnected = false;
     this.isSyncing = false;
   }
