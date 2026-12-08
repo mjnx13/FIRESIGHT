@@ -64,7 +64,7 @@ export default function Sidebar() {
       </nav>
 
       <div className="sidebar-footer">
-        <strong>JetRover-01</strong>
+        <strong>FIRESIGHT</strong>
         <p>연구·교육용 관제 보조 시스템</p>
         <small>FIRESIGHT · Admin Console</small>
       </div>
