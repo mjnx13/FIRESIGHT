@@ -1,0 +1,18 @@
+/* Append import after global.css in main.jsx; no global reset. */
+.component-note { display:block; color:var(--muted); font-size:12px; margin:6px 0; overflow-wrap:anywhere; }
+.alert-summary { padding:8px 0; border-top:1px solid #f3d6d2; margin-top:8px; overflow-wrap:anywhere; }
+.component-link, .component-button { color:var(--blue); font-weight:600; font-size:13px; }
+.component-link:hover, .component-button:hover { text-decoration:underline; }
+.component-button { font-family:inherit; cursor:pointer; background:white; border:1px solid var(--border); padding:6px 10px; border-radius:6px; }
+.component-button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.detail-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+.detail-heading h2 { margin:0; }
+.overview-columns { display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(0,1fr); gap:16px; align-items:start; }
+.overview-columns > * { min-width:0; }
+.device-card .data-row strong, .event-detail-modal .data-row strong, .detection-frame .data-row strong { min-width:0; overflow-wrap:anywhere; text-align:right; }
+.event-detail-modal { width:min(620px, calc(100% - 32px)); max-height:85vh; max-height:85dvh; overflow:auto; color:var(--text); background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px; }
+.event-detail-modal::backdrop { background:rgba(17,17,17,.56); }
+.detection-frame { border-top:1px solid var(--border); padding:12px 0; overflow-wrap:anywhere; }
+
+@media(max-width:1000px) { .overview-columns { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:640px) { .event-detail-modal { padding:14px; } .event-detail-modal .data-row, .detection-frame .data-row { flex-wrap:wrap; } }
