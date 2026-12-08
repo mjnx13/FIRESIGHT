@@ -35,9 +35,14 @@ function mapAlert(row) {
     detectionId: row.detection_id ?? null,
     eventType: row.event_type,
     status: row.status,
+
     triggeredAt: row.triggered_at,
-    clearedAt: row.cleared_at,
-    acknowledgedAt: row.acknowledged_at,
+
+    // Backend에서 변환한 한국 시간
+    triggeredAtDisplay: row.triggered_at_display ?? null,
+
+    clearedAt: row.cleared_at ?? null,
+    acknowledgedAt: row.acknowledged_at ?? null,
   }
 }
 
