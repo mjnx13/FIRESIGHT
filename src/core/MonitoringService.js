@@ -13,6 +13,7 @@ const EVENT_TYPES = new Set([
   "CLEARED",
   "DETECTION",
   "HEALTH",
+  "CONNECTION_ESTABLISHED",
   "CONNECTION_LOST",
   "CONNECTION_RESTORED",
 ]);
@@ -125,6 +126,11 @@ export class MonitoringService {
 
       default:
         break;
+
+      case "CONNECTION_ESTABLISHED":
+        this.isConnected = true;
+        void this.recoverConnection();
+        return;
     }
 
     // 초기 조회 및 재동기화 중 이벤트 임시 저장
@@ -149,6 +155,7 @@ export class MonitoringService {
     }
 
     if (
+      event.type === "CONNECTION_ESTABLISHED" ||
       event.type === "CONNECTION_LOST" ||
       event.type === "CONNECTION_RESTORED"
     ) {
