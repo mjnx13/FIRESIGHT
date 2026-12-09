@@ -1,3 +1,4 @@
+import { normalizeTemporal } from '../models/temporal.js';
 import { ACTION_TYPES } from './monitoringReducer.js';
 
 const STATE_EVENTS = new Set(['ALERT', 'CLEARED', 'HEALTH', 'ACKNOWLEDGED']);
@@ -8,9 +9,14 @@ const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 export function createSnapshotSource(monitoringData) {
   return {
     async getOverview() {
+
+      console.log("[TRACE B] createSnapshotSource.getOverview 호출");
+
       const [devices, alerts] = await Promise.all([
-        monitoringData.getDevices(), monitoringData.getAlerts(),
+        monitoringData.getDevices(),
+        monitoringData.getAlerts(),
       ]);
+
       return { devices, alerts };
     },
   };
@@ -33,7 +39,7 @@ export function normalizeDetection(payload, source) {
     if (source === 'MOCK' && bbox?.some(v => v < 0 || v > 1)) return null;
     detections.push({ detectionId: row.detectionId ?? row.detection_id ?? null, className, confidence, bbox });
   }
-  return { deviceId, detectedAt, detections, source, coordinateUnits: source === 'MOCK' ? 'normalized' : null, temporal: payload.temporal ?? null };
+  return { deviceId, detectedAt, detections, source, coordinateUnits: source === 'MOCK' ? 'normalized' : null, temporal: normalizeTemporal(payload.temporal) };
 }
 
 export class MonitoringService {
@@ -126,8 +132,24 @@ export class MonitoringService {
         this.requested = false;
         try {
           const snapshot = await this.apiClient.getOverview();
+          console.log("[TRACE] Snapshot:", snapshot);
+          console.log("[TRACE] devices 배열:", Array.isArray(snapshot?.devices));
+          console.log("[TRACE] alerts 배열:", Array.isArray(snapshot?.alerts));
           if (this.disposed) return false;
-          if (!Array.isArray(snapshot?.devices) || !Array.isArray(snapshot?.alerts)) throw new Error('Invalid monitoring snapshot.');
+          if (
+            !Array.isArray(snapshot?.devices) ||
+            !Array.isArray(snapshot?.alerts)
+          ) {
+            console.error("[TRACE ERROR] 잘못된 Snapshot:", snapshot);
+            console.error("[TRACE ERROR] API Client:", this.apiClient);
+            console.trace("[TRACE ERROR] 호출 경로");
+
+            debugger;
+
+            throw new Error('Invalid monitoring snapshot.');
+          }
+
+          console.log("[TRACE PASS] Snapshot 검증 통과");
           this.dispatch({
             type: ACTION_TYPES.SET_SNAPSHOT,
             payload: {
@@ -145,6 +167,8 @@ export class MonitoringService {
           // SET_SNAPSHOT clears isLoading in the existing reducer.
           if (this.requested) this.dispatch({ type: ACTION_TYPES.SET_LOADING, payload: true });
         } catch (error) {
+          console.error("[TRACE ERROR]", error);
+          console.error("[TRACE STACK]", error.stack);
           if (this.disposed) return false;
           success = false;
           this.dispatch({ type: ACTION_TYPES.SET_ERROR, payload: error instanceof Error ? error.message : String(error) });
