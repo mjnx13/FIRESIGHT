@@ -68,3 +68,14 @@
 .temporal-frames .hit { background:#f3ac79; color:#4d2e1d; }
 .temporal-frames .miss { background:#e3e7ed; color:#4c5664; }
 @media(max-width:480px) { .detection-results { grid-template-columns:1fr; } }
+
+/* D-22/23: event history and detail reuse the D-19 status palette. */
+.event-history { min-width:0; }
+.event-history-meta { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; color:var(--muted); font-size:12px; margin-bottom:10px; }
+.event-history-table .event-id { max-width:180px; white-space:normal; overflow-wrap:anywhere; font-size:11px; }
+.event-type-badge { display:inline-block; padding:4px 8px; border-radius:5px; font-size:11px; font-weight:650; background:#e9edf2; color:#525b69; }
+.event-type-badge.fire { background:#fce1df; color:#a82d30; }
+.event-type-badge.smoke { background:#fff1d6; color:#80500a; }
+.event-detail-meta { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.event-detail-modal .notice { overflow-wrap:anywhere; }
+.event-detail-modal .notice p { margin:6px 0; }
