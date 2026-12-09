@@ -22,9 +22,10 @@ function alertDetail(type, triggeredAt) {
     cleared_at: null,
     acknowledged_at: null,
     detection: {
+      detection_id: 'det-' + type + '-01',
       class_name: type,
       confidence: type === 'fire' ? 0.94 : 0.83,
-      bbox: [120, 80, 340, 290],
+      bbox: [0.15, 0.20, 0.45, 0.65],
       detected_at: triggeredAt,
     },
   }
