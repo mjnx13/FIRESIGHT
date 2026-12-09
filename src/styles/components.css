@@ -16,3 +16,9 @@
 
 @media(max-width:1000px) { .overview-columns { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:640px) { .event-detail-modal { padding:14px; } .event-detail-modal .data-row, .detection-frame .data-row { flex-wrap:wrap; } }
+
+/* D-18 Overview and shared Retry */
+.retry-button { display:block; margin-top:10px; }
+.component-button:disabled { opacity:.55; cursor:not-allowed; }
+.overview-status.normal { color:var(--green); background:#eef8f4; border-left-color:var(--green); }
+.overview-status p { margin-top:4px; }
