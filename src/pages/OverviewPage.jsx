@@ -8,6 +8,7 @@ import AlertBanner from '../components/common/AlertBanner';
 import DeviceCard from '../components/common/DeviceCard';
 import EventTable from '../components/common/EventTable';
 import EventDetailModal from '../components/common/EventDetailModal';
+import { eventDetailRevision } from '../components/common/eventHistory.js';
 
 import useMonitoringClock from '../hooks/useMonitoringClock.js';
 import { isDeviceConnectionKnown } from '../components/common/deviceStatus.js';
@@ -24,9 +25,8 @@ export default function OverviewPage() {
   const connectionKnown = devices.every(d => isDeviceConnectionKnown(d, now));
   const system = getOverviewStatus(state, now);
   const alertStateUnknown = alerts.some(a => !['WARN', 'CLEARED'].includes(a.status));
-  const recentAlerts = [...alerts].sort((a,b) => (Date.parse(b.triggeredAt) || 0) - (Date.parse(a.triggeredAt) || 0)).slice(0,5);
   const selected = alerts.find(a => a.alertId === selectedId);
-  const revision = JSON.stringify([selected?.status, selected?.alertState, selected?.clearedAt, selected?.acknowledgedAt]);
+  const revision = eventDetailRevision(selected, state.detailRecoveryRevision);
 
   return <section><h1>Overview</h1><p className="page-description">전체 시스템 및 최근 위험 이벤트 요약</p>
 
@@ -42,11 +42,11 @@ export default function OverviewPage() {
       <StatusCard label="조회 경보" value={`${alerts.length}건`} known={hasSnapshot} note={stale && hasSnapshot ? '마지막 수신' : null} />
     </div>
     <div className="overview-columns">
-      <div className="panel"><div className="detail-heading"><h2>최근 이벤트</h2><Link to="/events" className="component-link">전체 보기</Link></div><EventTable alerts={recentAlerts} hasSnapshot={hasSnapshot} onSelect={setSelectedId} /></div>
+      <div className="panel"><div className="detail-heading"><h2>최근 이벤트</h2><Link to="/events" className="component-link">전체 보기</Link></div><EventTable alerts={alerts} limit={5} hasSnapshot={hasSnapshot} stale={stale} isMock={isMock} onSelect={setSelectedId} /></div>
       <div>{devices.length ? <DeviceCard device={devices[0]} stale={stale} now={now} isMock={isMock} /> : <div className="panel"><h2>장치 상태</h2><p>{hasSnapshot ? '등록된 장치가 없습니다.' : '장치 상태 미확인'}</p></div>}{devices.length > 1 && <Link to="/devices" className="component-link">전체 장치 보기</Link>}</div>
     </div>
     <p className="component-note">마지막 관제 데이터 갱신: {formatTime(state.lastSnapshotAt)}</p>
 
-    {selectedId && <EventDetailModal alertId={selectedId} revision={revision} stale={stale} loadDetail={monitoringData.getAlertDetail} onClose={() => setSelectedId(null)} />}
+    {selectedId && <EventDetailModal alertId={selectedId} revision={revision} stale={stale} isMock={isMock} loadDetail={monitoringData.getAlertDetail} onClose={() => setSelectedId(null)} />}
   </section>;
 }
