@@ -30,6 +30,9 @@ export const createInitialState = () => ({
     isStale: true,
   },
 
+  // D-23: refresh open details after a real connection recovery, not each HEALTH sync.
+  detailRecoveryRevision: 0,
+  detailRecoveryPending: true,
   lastUpdatedAt: null,
   lastSnapshotAt: null,
   processedEventIds: new Set(),
@@ -165,14 +168,20 @@ export function monitoringReducer(state, action) {
       };
       break;
 
-    case ACTION_TYPES.SET_CONNECTION_STATUS:
+    case ACTION_TYPES.SET_CONNECTION_STATUS: {
+      const pending = state.detailRecoveryPending || ["DISCONNECTED", "CONNECTING", "RECONNECTING"].includes(payload.status);
+      const recovered = pending && payload.status === "CONNECTED" && payload.isStale === false;
       return {
         ...state,
+        detailRecoveryRevision: (state.detailRecoveryRevision ?? 0) + (recovered ? 1 : 0),
+        detailRecoveryPending: pending && !recovered,
         connectionState: {
           ...state.connectionState,
           ...payload,
         },
       };
+
+    }
 
     case ACTION_TYPES.RESET_STATE:
       return createInitialState();
