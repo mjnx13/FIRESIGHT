@@ -17,8 +17,10 @@ import {
 export function createMonitoringData(client) {
   return {
     // 종합 관제 요약 조회
-    getOverview: () =>
-      client.getOverview(),
+    getOverview: () => {
+      console.log("[TRACE A] monitoringData.getOverview 호출");
+      return client.getOverview();
+    },
 
     // 경보 목록 조회
     getAlerts: filters =>
@@ -50,6 +52,8 @@ export function createMonitoringData(client) {
 
     // MonitoringStore 초기화용 Snapshot
     getSnapshot: async () => {
+      console.log("[TRACE C] monitoringData.getSnapshot 호출");
+
       const [devices, alerts] = await Promise.all([
         client.getDevices().then(toDeviceList),
         client.getAlerts().then(toAlertList),
