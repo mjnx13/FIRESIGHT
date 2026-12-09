@@ -69,6 +69,11 @@ export function createMockHandler(scenario = 'normal', {
   now = () => new Date().toISOString(),
 } = {}) {
   const { devices, alerts } = getMockScenario(scenario)
+  // D-21: initial simulated report relative to session start; subsequent reads retain it.
+  const startedAt = Date.now()
+  for (const device of devices) {
+    if (device.last_seen != null) device.last_seen = new Date(startedAt - (device.status === 'OFFLINE' ? 120000 : 2000)).toISOString()
+  }
   const root = new URL(baseUrl, LOCAL_ORIGIN).pathname.replace(/\/+$/, '') + '/'
 
   return async function handle(url, { method = 'GET', signal } = {}) {
