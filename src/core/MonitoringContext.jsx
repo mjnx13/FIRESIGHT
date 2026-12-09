@@ -17,9 +17,9 @@ import {
 
 import { apiClient } from "../core/ApiClient.js";
 import { monitoringData } from "../core/monitoringData.js";
-import { MonitoringService } from "../core/MonitoringService.js";
+import { MonitoringService, createSnapshotSource } from "../core/MonitoringService.js";
 import { WebSocketClient } from "../core/WebSocketClient.js";
-import { MockWebSocket } from "../mocks/mockWebSocket.js";
+import { MockWebSocketClient } from "./MockWebSocketClient.js";
 
 // 1. Context 생성
 const MonitoringContext = createContext(null);
@@ -37,13 +37,14 @@ export function MonitoringProvider({ children }) {
   // 3. 서비스 생명주기 관리
   useEffect(() => {
     const socket = apiClient.useMock
-      ? new MockWebSocket()
+      ? new MockWebSocketClient(import.meta.env.VITE_MOCK_SCENARIO || "normal")
       : new WebSocketClient();
 
     const service = new MonitoringService(
-      monitoringData,
+      createSnapshotSource(monitoringData),
       socket,
-      dispatch
+      dispatch,
+      { isMock: apiClient.useMock }
     );
 
     serviceRef.current = service;
