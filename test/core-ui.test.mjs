@@ -94,7 +94,7 @@ test('D-18 retry restores latest snapshot and keeps previous alert on failure', 
 
 test('D-18 does not claim normal before snapshot, offline, unknown or empty', () => {
   const state = { ...createInitialState(), hasSnapshot: true, connectionState: { status:'CONNECTED', isStale:false }, devices:[{ status:'ONLINE', cameraStatus:'OK', lastSeen:'2026-12-02T00:00:00Z' }] };
-  assert.equal(getOverviewStatus(state).label, '관제 데이터 정상 수신');
+  assert.equal(getOverviewStatus(state, Date.parse('2026-12-02T00:00:05Z')).label, '관제 데이터 정상 수신');
   assert.equal(getOverviewStatus(createInitialState()).label,'미확인');
   assert.equal(getOverviewStatus({...state, devices:[]}).label,'미확인');
   assert.equal(getOverviewStatus({...state, devices:[{status:'OFFLINE'}]}).label,'장치 장애');
