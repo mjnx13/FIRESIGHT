@@ -34,7 +34,7 @@ export default function OverviewPage() {
       <strong>시스템 상태 · {system.label}</strong>
       <p>{system.description}</p>
     </div>
-    <AlertBanner alerts={activeAlerts} hasSnapshot={hasSnapshot} stale={stale || alertStateUnknown} showLink />
+    <AlertBanner alerts={activeAlerts} frames={Object.values(state.detections ?? {})} devices={devices} onSelect={setSelectedId} hasSnapshot={hasSnapshot} stale={stale || alertStateUnknown} showLink />
     <div className="kpi-grid">
       <StatusCard label="등록 장치" value={`${devices.length}대`} known={hasSnapshot} note={!hasSnapshot ? '미수신' : stale ? '마지막 수신' : null} />
       <StatusCard label="연결 장치" value={`${devices.filter(d => d.status === 'ONLINE').length}대`} known={hasSnapshot && !stale && connectionKnown} note={stale ? '최신 상태 미확인' : !connectionKnown ? '장치 연결 상태 미확인 / 지연' : null} />
