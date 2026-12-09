@@ -12,11 +12,9 @@ import EventsPage from "./pages/EventsPage";
 import DevicesPage from "./pages/DevicesPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 
-import useMonitoringBootstrap from "./hooks/useMonitoringBootstrap";
 import CoreIntegrationTest from "./components/CoreIntegrationTest.jsx";
 
 export default function App() {
-  useMonitoringBootstrap();
 
   return (
     <Routes>
