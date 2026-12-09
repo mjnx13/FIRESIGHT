@@ -3,17 +3,11 @@ import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import { useMonitoring } from "../../core/MonitoringContext";
+import { formatTime, isStale } from "../common/format.js";
 
 export default function AppLayout() {
-  const { state } = useMonitoring();
-
-  // 데이터 최신성 판별
-  const isStale =
-    !state.hasSnapshot ||
-    state.connectionState.isStale !== false ||
-    state.connectionState.status !== "CONNECTED" ||
-    Boolean(state.isLoading) ||
-    Boolean(state.error);
+  const { state, refreshData } = useMonitoring();
+  const stale = isStale(state);
 
   return (
     <div className="app-shell">
@@ -43,11 +37,15 @@ export default function AppLayout() {
               {state.hasSnapshot
                 ? "마지막으로 수신한 데이터를 표시합니다."
                 : "현재 경보 및 장치 상태를 확인할 수 없습니다."}
+              <button type="button" className="component-button retry-button"
+                disabled={state.isLoading} onClick={() => void refreshData()}>
+                재시도 (Retry)
+              </button>
             </div>
           )}
 
           {/* Stale Banner */}
-          {state.hasSnapshot && isStale && (
+          {state.hasSnapshot && stale && (
             <div className="notice stale" role="status">
               최신 데이터가 아닙니다.
               기존 수신 데이터를 표시합니다.
@@ -56,7 +54,7 @@ export default function AppLayout() {
 
               마지막 갱신:
               {" "}
-              {state.lastUpdatedAt ?? "미확인"}
+              {formatTime(state.lastSnapshotAt)}
             </div>
           )}
 
