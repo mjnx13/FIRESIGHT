@@ -31,6 +31,7 @@ export const createInitialState = () => ({
   },
 
   lastUpdatedAt: null,
+  lastSnapshotAt: null,
   processedEventIds: new Set(),
 
   isLoading: false,
@@ -98,6 +99,7 @@ export function monitoringReducer(state, action) {
           payload.performance ?? state.performance,
         lastUpdatedAt:
           updatedAt ?? state.lastUpdatedAt,
+        lastSnapshotAt: updatedAt ?? state.lastSnapshotAt,
         isLoading: false,
         hasSnapshot: true,
         error: null,
