@@ -22,3 +22,20 @@
 .component-button:disabled { opacity:.55; cursor:not-allowed; }
 .overview-status.normal { color:var(--green); background:#eef8f4; border-left-color:var(--green); }
 .overview-status p { margin-top:4px; }
+
+/* D-21 Device monitoring (FE-04/08/10). */
+.device-card-heading { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.device-card-heading h2 { margin:0; overflow-wrap:anywhere; }
+.device-card .data-row > .device-status-badge { display:inline-flex; align-items:center; gap:6px; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:650; text-align:right; overflow-wrap:anywhere; min-width:0; }
+.device-card .device-status-badge.normal { color:var(--green); background:#e9f6ef; }
+.device-card .device-status-badge.error { color:var(--red); background:#fce8e6; }
+.device-card .device-status-badge.unknown { color:#596273; background:#f0f2f5; }
+.device-status-dot { width:7px; height:7px; flex:none; background:currentColor; border-radius:50%; }
+.device-issues { margin-top:12px; }
+.device-issues .notice { margin-bottom:7px; padding:8px 12px; }
+.device-performance { margin-top:22px; border-top:1px solid var(--border); padding-top:16px; }
+.device-performance h3 { margin:0; font-size:15px; }
+.device-performance-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:10px; margin:12px 0; }
+.performance-card { background:#f7f8fa; padding:12px; border-radius:8px; display:grid; gap:4px; min-width:0; }
+.performance-card span,.performance-card small { font-size:11px; color:var(--muted); }
+.performance-card strong { font-size:22px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
