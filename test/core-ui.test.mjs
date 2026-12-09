@@ -73,3 +73,51 @@ test('detection validates confidence and explicitly clears empty frame',()=>{
 });
 
 test('UI data helpers preserve zero and prefer canonical eventType',()=>{assert.equal(measurement(0,' FPS'),'0 FPS');assert.equal(measurement(null),'N/A');assert.equal(eventType({eventType:'fire',type:'smoke'}),'FIRE');assert.equal(isStale({hasSnapshot:true,connectionState:{status:'CONNECTED',isStale:false}}),false);assert.equal(isStale({hasSnapshot:true,connectionState:{status:'CONNECTED',isStale:false},isLoading:true}),true);});
+
+// D-18: data freshness and recovery behavior.
+import { getOverviewStatus } from '../src/components/common/format.js';
+import { createInitialState, monitoringReducer, selectActiveAlerts } from '../src/core/monitoringReducer.js';
+import { ApiClient } from '../src/core/ApiClient.js';
+import { createMonitoringData } from '../src/core/monitoringData.js';
+
+test('D-18 retry restores latest snapshot and keeps previous alert on failure', async () => {
+  let fail = false;
+  let state = createInitialState();
+  const ws = new FakeWs();
+  const service = new MonitoringService({ getOverview: async () => { if (fail) throw Error('timeout'); return snapshot; } }, ws, a => { state = monitoringReducer(state, a); });
+  await service.initialize(); ws.emit({type:'CONNECTION_ESTABLISHED'}); await service.running;
+  fail = true; assert.equal(await service.refreshData(), false);
+  assert.equal(selectActiveAlerts(state).length, 1); assert.equal(getOverviewStatus(state).label, '관제 장애'); assert.equal(isStale(state), true);
+  fail = false; assert.equal(await service.refreshData(), true); assert.equal(state.error, null); assert.equal(isStale(state), false); assert.equal(selectActiveAlerts(state).length, 1);
+  service.dispose();
+});
+
+test('D-18 does not claim normal before snapshot, offline, unknown or empty', () => {
+  const state = { ...createInitialState(), hasSnapshot: true, connectionState: { status:'CONNECTED', isStale:false }, devices:[{ status:'ONLINE', cameraStatus:'OK', lastSeen:'2026-12-02T00:00:00Z' }] };
+  assert.equal(getOverviewStatus(state).label, '관제 데이터 정상 수신');
+  assert.equal(getOverviewStatus(createInitialState()).label,'미확인');
+  assert.equal(getOverviewStatus({...state, devices:[]}).label,'미확인');
+  assert.equal(getOverviewStatus({...state, devices:[{status:'OFFLINE'}]}).label,'장치 장애');
+  assert.equal(getOverviewStatus({...state, devices:[{status:'ONLINE',cameraStatus:null}]}).label,'미확인');
+  assert.equal(getOverviewStatus({...state, alerts:[{status:'UNKNOWN'}]}).label,'미확인');
+  assert.equal(getOverviewStatus({...state, alerts:[{status:'WARN'}]}).label,'활성 경보');
+});
+
+test('D-18 detection does not change last snapshot time', () => {
+  const state = monitoringReducer(createInitialState(), {type:'SET_SNAPSHOT',payload:snapshot,meta:{receivedAt:'2026-12-08T00:00:00Z'}});
+  const next = monitoringReducer(state,{type:'UPDATE_DETECTION',payload:{deviceId:'d1'},meta:{receivedAt:'2026-12-08T00:01:00Z'}});
+  assert.equal(next.lastSnapshotAt,state.lastSnapshotAt);
+  assert.notEqual(next.lastUpdatedAt,state.lastUpdatedAt);
+});
+
+test('D-18 provider wiring with actual mock API and WS can initialize snapshot and detection', async () => {
+  const data = createMonitoringData(new ApiClient({useMock:true,mockScenario:'fire'}));
+  const ws = new MockWebSocketClient('fire');
+  let state = createInitialState();
+  const service = new MonitoringService(createSnapshotSource(data),ws,a=>{state=monitoringReducer(state,a)},{isMock:true});
+  await service.initialize();
+  assert.equal(state.hasSnapshot,true); assert.equal(isStale(state),false); assert.equal(selectActiveAlerts(state).length,1);
+  assert.equal(state.detections['jetrover-01'].source,'MOCK');
+  assert.equal((await data.getAlertDetail('alert-fire-01')).detection.detectionId,'det-fire-01');
+  service.dispose(); assert.equal(ws.handlers.size,0);
+});
