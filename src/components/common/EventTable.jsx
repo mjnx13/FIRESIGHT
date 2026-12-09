@@ -1,10 +1,11 @@
 import { eventRowView, prepareEventHistory } from './eventHistory.js';
 import { useMemo } from 'react';
+import DataState from './DataState.jsx';
 
-export default function EventTable({ alerts = [], hasSnapshot = false, stale = false, isMock = false, limit, onSelect }) {
+export default function EventTable({ alerts = [], hasSnapshot = false, stale = false, isMock = false, limit, onSelect, state }) {
   const history = useMemo(() => prepareEventHistory(alerts), [alerts]);
   const rows = limit === undefined ? history.rows : history.rows.slice(0, limit);
-  if (!hasSnapshot && !rows.length) return <div className="empty-state">이벤트 데이터를 확인하지 못했습니다.</div>;
+  if (!hasSnapshot && !rows.length) return state ? <DataState state={state} emptyText="조회된 이벤트가 없습니다." unknownText="이벤트 데이터 미확인" /> : <div className="empty-state">이벤트 데이터를 확인하지 못했습니다.</div>;
   return <div className="event-history">
     <div className="event-history-meta">
       <span>{isMock ? 'MOCK · 테스트 데이터' : 'BACKEND · 수신 데이터'} · 발생 시각 최신순 (KST)</span>
