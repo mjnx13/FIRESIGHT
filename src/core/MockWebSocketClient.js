@@ -1,3 +1,4 @@
+import { mockTemporal } from '../mocks/temporal.js';
 import { getMockScenario } from '../mocks/scenarios.js';
 
 // One simulated initial frame only; no real socket or fake continuous detection.
@@ -26,7 +27,7 @@ export class MockWebSocketClient {
         if (device.status !== 'ONLINE' || device.camera_status !== 'OK') continue;
         const alert = alerts.find(a => a.device_id === device.device_id && a.status === 'WARN' && a.detection);
         if (!alert) continue;
-        this.emit({ type: 'DETECTION', data: { device_id: device.device_id, detected_at: alert.detection.detected_at, detections: [alert.detection], temporal: null } });
+        this.emit({ type: 'DETECTION', data: { device_id: device.device_id, detected_at: alert.detection.detected_at, detections: [alert.detection], temporal: mockTemporal(alert.event_type) } });
       }
     });
   }
