@@ -36,16 +36,16 @@ const reported = (value, lookup) => typeof value === 'string' && Object.hasOwn(l
 export function getDeviceView(device, { stale = false, now = Date.now(), warnSeconds = heartbeatWarnSeconds() } = {}) {
   const heartbeat = getHeartbeat(device.lastSeen, now, warnSeconds);
   const connection = reported(device.status, {
-    ONLINE:badge('ONLINE','온라인','normal'), OFFLINE:badge('OFFLINE','오프라인','error'), ERROR:badge('ERROR','장치 오류','error'),
+    ONLINE:badge('ONLINE','온라인','normal'), OFFLINE:badge('OFFLINE','장치 오프라인','offline'), ERROR:badge('DEVICE_ERROR','장치 오류','device-error'),
   });
-  const camera = reported(device.cameraStatus, { OK:badge('OK','정상 보고','normal'), ERROR:badge('ERROR','카메라 오류','error') });
-  const ai = reported(device.aiStatus, { RUNNING:badge('RUNNING','실행 중','normal'), ERROR:badge('ERROR','AI 실행 오류','error') });
+  const camera = reported(device.cameraStatus, { OK:badge('OK','정상 보고','normal'), ERROR:badge('CAMERA_ERROR','카메라 오류','camera-error') });
+  const ai = reported(device.aiStatus, { RUNNING:badge('RUNNING','실행 중','normal'), ERROR:badge('AI_ERROR','AI 실행 오류','ai-error') });
   const lastReported = stale || heartbeat.kind !== 'current' || connection.code !== 'ONLINE';
   const issues = [];
   if (connection.code==='OFFLINE') issues.push({code:'OFFLINE', tone:'error', text:'Backend가 장치 오프라인을 보고했습니다.'});
-  if (connection.code==='ERROR') issues.push({code:'DEVICE_ERROR', tone:'error', text:'Backend가 장치 오류를 보고했습니다.'});
-  if (camera.code==='ERROR') issues.push({code:'CAMERA_ERROR', tone:'error', text:'카메라 오류가 보고되었습니다. 영상 입력 상태를 확인하세요.'});
-  if (ai.code==='ERROR') issues.push({code:'AI_ERROR', tone:'error', text:'AI 모델 실행 오류가 보고되었습니다.'});
+  if (connection.code==='DEVICE_ERROR') issues.push({code:'DEVICE_ERROR', tone:'error', text:'Backend가 장치 오류를 보고했습니다.'});
+  if (camera.code==='CAMERA_ERROR') issues.push({code:'CAMERA_ERROR', tone:'error', text:'카메라 오류가 보고되었습니다. 영상 입력 상태를 확인하세요.'});
+  if (ai.code==='AI_ERROR') issues.push({code:'AI_ERROR', tone:'error', text:'AI 모델 실행 오류가 보고되었습니다.'});
   if (stale) issues.push({code:'STALE', tone:'warning', text:'서버 데이터 최신성 미확인 · 마지막 보고값을 표시합니다.'});
   if (heartbeat.kind==='delayed' && connection.code==='ONLINE') issues.push({code:'HEARTBEAT_DELAY', tone:'warning', text:`Heartbeat 수신 지연 (표시 기준 ${warnSeconds}초) · 현재 연결 미확인`});
   if (heartbeat.kind==='future') issues.push({code:'CLOCK_SKEW',tone:'warning',text:'마지막 통신 시각이 현재보다 미래입니다. 시계 동기화를 확인하세요.'});
@@ -53,7 +53,18 @@ export function getDeviceView(device, { stale = false, now = Date.now(), warnSec
   if (connection.code==='UNKNOWN') issues.push({code:'UNKNOWN_DEVICE',tone:'warning',text:'장치 연결 상태를 확인할 수 없습니다.'});
   if (camera.code==='UNKNOWN') issues.push({code:'UNKNOWN_CAMERA',tone:'warning',text:'카메라 상태 미확인'});
   if (ai.code==='UNKNOWN') issues.push({code:'UNKNOWN_AI',tone:'warning',text:'AI 실행 상태 미확인'});
-  return { heartbeat, connection, camera, ai, lastReported, issues, warnSeconds };
+  const issueBadges = issues.map(issue => {
+    const config = {
+      OFFLINE: ['장치 오프라인','offline'], DEVICE_ERROR: ['장치 오류','device-error'],
+      CAMERA_ERROR: ['카메라 오류','camera-error'], AI_ERROR: ['AI 실행 오류','ai-error'],
+      STALE: ['서버 데이터 최신성 미확인','warning'], HEARTBEAT_DELAY: ['Heartbeat 지연','warning'],
+      CLOCK_SKEW: ['시각 불일치','warning'], NO_HEARTBEAT: ['상태 신호 미수신','unknown'],
+      UNKNOWN_DEVICE: ['장치 상태 미확인','unknown'], UNKNOWN_CAMERA: ['카메라 미확인','unknown'],
+      UNKNOWN_AI: ['AI 상태 미확인','unknown'],
+    }[issue.code];
+    return { ...issue, status: badge(issue.code, config[0], config[1]) };
+  });
+  return { heartbeat, connection, camera, ai, lastReported, issues: issueBadges, warnSeconds };
 }
 export function isDeviceConnectionKnown(device, now = Date.now(), warnSeconds = heartbeatWarnSeconds()) {
   // OFFLINE is an explicit server report; an old ONLINE report cannot count as current.
