@@ -1,3 +1,4 @@
+import { isStale as checkStale } from '../common/format.js';
 
 import { useMonitoring } from "../../core/MonitoringContext";
 
@@ -40,20 +41,13 @@ const MOCK_STATUS_LABELS = {
 };
 
 export default function ConnectionStatus() {
-  const { state } = useMonitoring();
+  const { state, isMock } = useMonitoring();
 
-  const isMock =
-    import.meta.env.VITE_USE_MOCK === "true";
 
   const { status } = state.connectionState;
 
   // 데이터 최신성 판별
-  const isStale =
-    !state.hasSnapshot ||
-    state.connectionState.isStale !== false ||
-    status !== "CONNECTED" ||
-    Boolean(state.isLoading) ||
-    Boolean(state.error);
+  const isStale = checkStale(state);
 
   // 연결 상태 설정 조회
   const config =
