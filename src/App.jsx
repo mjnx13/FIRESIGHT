@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+
 import {
   Routes,
   Route,
@@ -12,7 +14,11 @@ import EventsPage from "./pages/EventsPage";
 import DevicesPage from "./pages/DevicesPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 
-import CoreIntegrationTest from "./components/CoreIntegrationTest.jsx";
+// Only the Vite development server includes this diagnostic page.
+// The constant DEV guard lets the production bundler eliminate the import.
+const CoreIntegrationTest = import.meta.env.DEV
+  ? lazy(() => import("./components/CoreIntegrationTest.jsx"))
+  : null;
 
 export default function App() {
 
@@ -49,10 +55,16 @@ export default function App() {
           element={<AnalyticsPage />}
         />
 
-        <Route
-          path="core-test"
-          element={<CoreIntegrationTest />}
-        />
+        {import.meta.env.DEV && CoreIntegrationTest && (
+          <Route
+            path="core-test"
+            element={
+              <Suspense fallback={<p role="status">테스트 화면 로딩 중...</p>}>
+                <CoreIntegrationTest />
+              </Suspense>
+            }
+          />
+        )}
 
         <Route
           path="*"
