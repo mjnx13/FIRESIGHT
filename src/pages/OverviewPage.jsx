@@ -42,8 +42,8 @@ export default function OverviewPage() {
       <StatusCard label="조회 경보" value={`${alerts.length}건`} known={hasSnapshot} note={stale && hasSnapshot ? '마지막 수신' : null} />
     </div>
     <div className="overview-columns">
-      <div className="panel"><div className="detail-heading"><h2>최근 이벤트</h2><Link to="/events" className="component-link">전체 보기</Link></div><EventTable alerts={alerts} limit={5} hasSnapshot={hasSnapshot} stale={stale} isMock={isMock} onSelect={setSelectedId} /></div>
-      <div>{devices.length ? <DeviceCard device={devices[0]} stale={stale} now={now} isMock={isMock} /> : <div className="panel"><h2>장치 상태</h2><p>{hasSnapshot ? '등록된 장치가 없습니다.' : '장치 상태 미확인'}</p></div>}{devices.length > 1 && <Link to="/devices" className="component-link">전체 장치 보기</Link>}</div>
+      <div className="panel"><div className="detail-heading"><h2>최근 이벤트</h2><Link to="/events" className="component-link">전체 보기</Link></div><EventTable state={state} alerts={alerts} limit={5} hasSnapshot={hasSnapshot} stale={stale} isMock={isMock} onSelect={setSelectedId} /></div>
+      <div>{devices.length ? <DeviceCard device={devices[0]} stale={stale} now={now} isMock={isMock} /> : <div className="panel"><h2>장치 상태</h2><p>{hasSnapshot && !stale ? '등록된 장치가 없습니다.' : '장치 상태 미확인'}</p></div>}{devices.length > 1 && <Link to="/devices" className="component-link">전체 장치 보기</Link>}</div>
     </div>
     <p className="component-note">마지막 관제 데이터 갱신: {formatTime(state.lastSnapshotAt)}</p>
 
