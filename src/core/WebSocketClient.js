@@ -19,11 +19,12 @@ export const CONNECTION_STATUS = Object.freeze({
 export const INTERNAL_EVENT = Object.freeze({
   CONNECTION_ESTABLISHED: "CONNECTION_ESTABLISHED",
   CONNECTION_LOST: "CONNECTION_LOST",
+  CONNECTION_RETRYING: "CONNECTION_RETRYING",
   CONNECTION_RESTORED: "CONNECTION_RESTORED",
 });
 
 export class WebSocketClient {
-  constructor(url = import.meta.env.VITE_WS_URL) {
+  constructor(url = (import.meta.env ?? {}).VITE_WS_URL) {
     // Class Diagram - 기본 속성
     this.url = url;
     this.socket = null;
@@ -45,7 +46,9 @@ export class WebSocketClient {
     // 서버 주소 검증
     if (!this.url) {
       console.error("[WebSocket] 서버 주소가 설정되지 않았습니다.");
-      return;
+      this.connectionStatus = CONNECTION_STATUS.DISCONNECTED;
+      this.#emit({ type: INTERNAL_EVENT.CONNECTION_LOST });
+      return false;
     }
 
     // 중복 연결 방지
@@ -159,6 +162,19 @@ export class WebSocketClient {
     }
   }
 
+  // D-25: immediate retry cancels a queued retry, but never opens a second socket.
+  reconnectNow() {
+    if (this.socket && this.socket.readyState !== WebSocket.CLOSED) return false;
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    this.hasConnectionLost = true;
+    this.#emit({ type: INTERNAL_EVENT.CONNECTION_RETRYING });
+    this.connect();
+    return true;
+  }
+
   /**
    * WebSocket 연결 및 재연결 작업 종료
    */
@@ -238,6 +254,7 @@ export class WebSocketClient {
 
     this.connectionStatus =
       CONNECTION_STATUS.RECONNECTING;
+    this.#emit({ type: INTERNAL_EVENT.CONNECTION_RETRYING });
 
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
