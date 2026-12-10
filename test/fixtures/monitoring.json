@@ -93,6 +93,9 @@
     "items": []
   },
   "expectedScenarios": {
+    "performance": {"devices": 1, "online": 1, "alerts": 0, "active": 0, "deviceStates": ["NORMAL"]},
+    "device-fault": {"devices": 1, "online": 0, "alerts": 0, "active": 0, "deviceStates": ["DEVICE_ERROR"]},
+    "no-health": {"devices": 1, "online": 0, "alerts": 0, "active": 0, "deviceStates": []},
     "normal": {
       "devices": 1,
       "online": 1,
