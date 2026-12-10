@@ -16,7 +16,7 @@ export default function EventsPage() {
   const revision = eventDetailRevision(selected, state.detailRecoveryRevision);
   
   return <section><h1>Events</h1><p className="page-description">화염 및 연기 경보 이력 조회</p>
-    <div className="panel"><h2>이벤트 이력</h2><EventTable alerts={alerts} hasSnapshot={state.hasSnapshot} stale={stale} isMock={isMock} onSelect={setSelectedId} /></div>
+    <div className="panel"><h2>이벤트 이력</h2><EventTable state={state} alerts={alerts} hasSnapshot={state.hasSnapshot} stale={stale} isMock={isMock} onSelect={setSelectedId} /></div>
     {selectedId && <EventDetailModal alertId={selectedId} revision={revision} stale={stale} isMock={isMock} loadDetail={monitoringData.getAlertDetail} onClose={() => setSelectedId(null)} />}
   </section>;
 }
