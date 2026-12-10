@@ -25,6 +25,20 @@ export function validateRest(model, value) {
   const check = validator.getSchema(schema.$id + '#/$defs/' + model)
   if (!check) throw new TypeError('Unknown REST schema: ' + model)
   if (!check(value)) throw new ModelValidationError(model, check.errors)
+  // JSON Schema validates shape and range; compare opposite corners separately.
+  // REST coordinates are normalized xyxy, not legacy pixel/object coordinates.
+  const detection = model === 'AlertDetail' ? value.detection
+    : ['Detection', 'DetectionInput'].includes(model) ? value : null
+  if (detection !== null) {
+    const [left, top, right, bottom] = detection.bbox
+    if (right < left || bottom < top) {
+      throw new ModelValidationError(model, [{
+        instancePath: model === 'AlertDetail' ? '/detection/bbox' : '/bbox',
+        keyword: 'bboxOrder',
+        message: '좌표 순서는 left ≤ right, top ≤ bottom 이어야 합니다.',
+      }])
+    }
+  }
   return value
 }
 
@@ -32,7 +46,7 @@ function mapAlert(row) {
   return {
     alertId: row.alert_id,
     deviceId: row.device_id,
-    detectionId: row.detection_id ?? null,
+    detectionId: row.detection_id,
     eventType: row.event_type,
     status: row.status,
 
