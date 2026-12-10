@@ -1,3 +1,4 @@
+import { isStale as checkStale } from '../common/format.js';
 
 import { Link, useLocation } from "react-router-dom";
 import { useMonitoring } from "../../core/MonitoringContext";
@@ -14,21 +15,14 @@ const PAGE_NAMES = {
 export default function Header() {
   const { pathname } = useLocation();
 
-  const { state, activeAlertCount } = useMonitoring();
+  const { state, activeAlertCount, isMock } = useMonitoring();
 
-  const isMock =
-    import.meta.env.VITE_USE_MOCK === "true";
 
   const pageName =
     PAGE_NAMES[pathname] ?? "Unknown";
 
   // 데이터 최신성 판별
-  const isStale =
-    !state.hasSnapshot ||
-    state.connectionState.isStale !== false ||
-    state.connectionState.status !== "CONNECTED" ||
-    Boolean(state.isLoading) ||
-    Boolean(state.error);
+  const isStale = checkStale(state) || state.alerts.some(a=>!["WARN","CLEARED"].includes(a.status));
 
   return (
     <header className="header">
