@@ -1,7 +1,14 @@
-
+import { Navigate } from "react-router-dom";
 import { useMonitoring } from "../core/MonitoringContext.jsx";
 
 export default function CoreIntegrationTest() {
+  // Defense in depth: do not expose raw diagnostic state in a production build.
+  return import.meta.env.DEV
+    ? <CoreIntegrationTestContent />
+    : <Navigate to="/overview" replace />;
+}
+
+function CoreIntegrationTestContent() {
   const {
     state,
     activeAlertCount,
