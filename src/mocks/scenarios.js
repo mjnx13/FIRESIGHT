@@ -44,6 +44,9 @@ const clearedFire = {
 // Store a single alert detail per id. The handler projects the list from these same rows.
 const scenarios = {
   normal: { devices: [device], alerts: [clearedFire] },
+  performance: { devices: [device], alerts: [] },
+  'device-fault': { devices: [{...device, status:'ERROR'}], alerts: [] },
+  'no-health': { devices: [{...device, status:'UNKNOWN', last_seen:null, camera_status:null, inference_fps:null, cpu_usage:null, memory_usage:null, temperature:null}], alerts: [] },
   fire: { devices: [device], alerts: [fire] },
   smoke: { devices: [device], alerts: [acknowledgedSmoke] },
   'device-error': {
