@@ -67,15 +67,29 @@ function buildStatistics(alerts) {
 export function createMockHandler(scenario = 'normal', {
   baseUrl = '/api/v1',
   now = () => new Date().toISOString(),
+  clock = () => Date.now(),
 } = {}) {
   const { devices, alerts } = getMockScenario(scenario)
   // D-21: initial simulated report relative to session start; subsequent reads retain it.
-  const startedAt = Date.now()
+  const startedAt = clock()
   for (const device of devices) {
     if (device.last_seen != null) device.last_seen = new Date(startedAt - (device.status === 'OFFLINE' ? 120000 : 2000)).toISOString()
   }
   const root = new URL(baseUrl, LOCAL_ORIGIN).pathname.replace(/\/+$/, '') + '/'
 
+  // Explicit MOCK-only sequence, updated every 5 seconds, never generated for Backend mode.
+  function updateSimulatedPerformance() {
+    if (scenario !== 'performance') return;
+    const bucket = Math.max(0, Math.floor((clock()-startedAt)/5000));
+    const phase = bucket % 6;
+    for (const device of devices) Object.assign(device, {
+      last_seen: new Date(startedAt+bucket*5000).toISOString(),
+      inference_fps: [15.5, 16, 14.8, 15.2, 16.4, 15.1][phase],
+      cpu_usage: [42, 48, 56, 51, 45, 43][phase],
+      memory_usage: [61.5, 62, 63, 64, 62, 61][phase],
+      temperature: [52.3, 53, 54.1, 54.7, 53.8, 52.8][phase],
+    });
+  }
   return async function handle(url, { method = 'GET', signal } = {}) {
     signal?.throwIfAborted()
     const path = new URL(url, LOCAL_ORIGIN).pathname
@@ -139,6 +153,7 @@ export function createMockHandler(scenario = 'normal', {
     const allowedMethod = ack ? 'PATCH' : 'GET'
     if (method !== allowedMethod) return jsonError(405, '허용되지 않는 메서드입니다.', { Allow: allowedMethod })
 
+    if (resource === 'devices') updateSimulatedPerformance();
     if (parts.length === 1) {
       if (resource === 'devices') return Response.json(devices)
       // List rows omit detection; a detail includes it even when the value is null.
