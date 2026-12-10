@@ -1,3 +1,5 @@
+import { collectPerformance, markPerformanceGap } from './performanceHistory.js';
+
 
 /**
  * Monitoring Reducer
@@ -24,6 +26,7 @@ export const createInitialState = () => ({
   alerts: [],
   detections: {},
   performance: {},
+  performanceHistory: {},
 
   connectionState: {
     status: "DISCONNECTED",
@@ -89,6 +92,7 @@ export function monitoringReducer(state, action) {
       return {
         ...state,
         error: payload,
+        performanceHistory: payload ? markPerformanceGap(state.performanceHistory ?? {}) : state.performanceHistory,
       };
 
     case ACTION_TYPES.SET_SNAPSHOT:
@@ -100,7 +104,8 @@ export function monitoringReducer(state, action) {
           payload.detections ?? state.detections,
         performance:
           payload.performance ?? state.performance,
-        lastUpdatedAt:
+        performanceHistory: collectPerformance(state.performanceHistory ?? {}, payload.devices, updatedAt, state.performanceBreak),
+              lastUpdatedAt:
           updatedAt ?? state.lastUpdatedAt,
         lastSnapshotAt: updatedAt ?? state.lastSnapshotAt,
         isLoading: false,
@@ -173,6 +178,7 @@ export function monitoringReducer(state, action) {
       const recovered = pending && payload.status === "CONNECTED" && payload.isStale === false;
       return {
         ...state,
+        performanceHistory: ["DISCONNECTED", "RECONNECTING"].includes(payload.status) ? markPerformanceGap(state.performanceHistory ?? {}) : state.performanceHistory,
         detailRecoveryRevision: (state.detailRecoveryRevision ?? 0) + (recovered ? 1 : 0),
         detailRecoveryPending: pending && !recovered,
         connectionState: {
