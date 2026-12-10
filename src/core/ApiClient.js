@@ -22,6 +22,15 @@ function encodeId(value, label) {
   return encodeURIComponent(id)
 }
 
+// Keep raw REST responses for monitoringData, but never accept another entity's detail.
+function requireDetailId(data, field, expected) {
+  if (!data || data[field] !== String(expected)) {
+    throw new ApiError('DETAIL_ID_MISMATCH',
+      '요청한 ID와 상세 응답 ID가 일치하지 않습니다. (' + field + ')', { data })
+  }
+  return data
+}
+
 // A UTC ISO string sorts chronologically after removing the offset/trailing fractional zeros.
 // Keep microseconds from the backend instead of truncating them to Date milliseconds.
 function utcKey(value) {
@@ -107,7 +116,7 @@ export class ApiClient {
       if (this.useMock) {
         throw new ApiError('MOCK_ERROR', 'Mock 응답 처리에 실패했습니다.', { cause })
       }
-      throw new ApiError('NETWORK_ERROR', 'API 서버와 통신할 수 없습니다.', { cause })
+      throw new ApiError('NETWORK_ERROR', 'API 서버와 통신할 수 없습니다. 서버 주소·네트워크·브라우저 CORS 설정을 확인해 주세요.', { cause })
     } finally {
       clearTimeout(timer)
     }
@@ -137,7 +146,8 @@ export class ApiClient {
   }
 
   async getDeviceDetail(deviceId) {
-    return this.request('devices/' + encodeId(deviceId, '장치'))
+    const data = await this.request('devices/' + encodeId(deviceId, '장치'))
+    return requireDetailId(data, 'device_id', deviceId)
   }
 
   getAlerts(filters = {}) {
@@ -145,7 +155,8 @@ export class ApiClient {
   }
 
   async getAlertDetail(alertId) {
-    return this.request('alerts/' + encodeId(alertId, '경보'))
+    const data = await this.request('alerts/' + encodeId(alertId, '경보'))
+    return requireDetailId(data, 'alert_id', alertId)
   }
 
   async acknowledgeAlert(alertId) {
