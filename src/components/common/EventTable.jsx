@@ -1,19 +1,26 @@
-import { eventRowView, prepareEventHistory } from './eventHistory.js';
+import { eventRowView, prepareEventHistory, filterEventHistory } from './eventHistory.js';
 import { useMemo } from 'react';
 import DataState from './DataState.jsx';
 
-export default function EventTable({ alerts = [], hasSnapshot = false, stale = false, isMock = false, limit, onSelect, state }) {
+export default function EventTable({ alerts = [], hasSnapshot = false, stale = false, isMock = false, limit, onSelect, state, filters }) {
   const history = useMemo(() => prepareEventHistory(alerts), [alerts]);
-  const rows = limit === undefined ? history.rows : history.rows.slice(0, limit);
-  if (!hasSnapshot && !rows.length) return state ? <DataState state={state} emptyText="조회된 이벤트가 없습니다." unknownText="이벤트 데이터 미확인" /> : <div className="empty-state">이벤트 데이터를 확인하지 못했습니다.</div>;
+  const result = useMemo(() => filters === undefined ? null : filterEventHistory(history, filters), [history, filters]);
+  const matched = result?.rows ?? history.rows;
+  const rows = limit === undefined ? matched : matched.slice(0, limit);
+  if (!hasSnapshot && !history.rows.length) return state ? <DataState state={state} emptyText="조회된 이벤트가 없습니다." unknownText="이벤트 데이터 미확인" /> : <div className="empty-state">이벤트 데이터를 확인하지 못했습니다.</div>;
   return <div className="event-history">
     <div className="event-history-meta">
       <span>{isMock ? 'MOCK · 테스트 데이터' : 'BACKEND · 수신 데이터'} · 발생 시각 최신순 (KST)</span>
-      <span>{rows.length}건{limit !== undefined && ` / 전체 ${history.rows.length}건`}</span>
+      <span role={result ? 'status' : undefined}>{result
+        ? result.error ? `검색 결과 — / 전체 ${result.totalCount}건` : `검색 결과 ${matched.length}건 / 전체 ${result.totalCount}건`
+        : <>{rows.length}건{limit !== undefined && ` / 전체 ${history.rows.length}건`}</>}</span>
     </div>
     {stale && <p className="component-note" role="status">마지막 수신 이력 · 최신 상태 미확인</p>}
     {history.duplicateCount > 0 && <p className="notice stale" role="status">중복 Alert ID {history.duplicateCount}건을 목록에서 통합했습니다.{history.conflictCount > 0 && ' 서로 다른 상태가 수신된 경보는 미확인으로 표시합니다.'}</p>}
-    {!rows.length ? <div className="empty-state">{stale ? '마지막 조회에서 기록이 없었습니다. 최신 이력은 미확인입니다.' : '조회된 이벤트가 없습니다.'}</div> :
+    {result?.error ? <div className="empty-state" role="status">검색 조건을 수정해 주세요.</div> :
+      !rows.length ? <div className="empty-state" role="status">{result?.active
+        ? stale ? '마지막 수신 이력에서 검색 조건에 해당하는 이벤트가 없습니다. 최신 이력은 미확인입니다.' : '검색 조건에 해당하는 이벤트가 없습니다.'
+        : stale ? '마지막 조회에서 기록이 없었습니다. 최신 이력은 미확인입니다.' : '조회된 이벤트가 없습니다.'}</div> :
       <div className="table-wrap"><table className="event-history-table">
         <thead><tr><th scope="col">Alert ID</th><th scope="col" aria-sort="descending">발생 시각 (KST)</th><th scope="col">유형</th><th scope="col">장치</th><th scope="col">경보 상태</th><th scope="col">해제 시각 (KST)</th><th scope="col">관리자 확인</th>{onSelect && <th scope="col">상세</th>}</tr></thead>
         <tbody>{rows.map(alert => {
