@@ -54,6 +54,7 @@ export class MonitoringService {
     this.isSyncing = false;
     this.connectionStatus = 'DISCONNECTED';
     this.requested = false;
+    this.connectionEpoch = 0;
     this.running = null;
     this.unsubscribe = null;
     this.latestDetections = {};
@@ -85,7 +86,12 @@ export class MonitoringService {
     catch { return; }
     if (!isRecord(event)) return;
     switch (event.type) {
+      case 'CONNECTION_RETRYING':
+        this.isConnected = false;
+        this.setConnectionStatus('RECONNECTING', true);
+        return;
       case 'CONNECTION_LOST':
+        this.connectionEpoch += 1;
         this.isConnected = false;
         this.latestDetections = {};
         this.setConnectionStatus('DISCONNECTED', true);
@@ -93,6 +99,7 @@ export class MonitoringService {
       case 'CONNECTION_ESTABLISHED':
       case 'CONNECTION_RESTORED':
         if (this.isConnected) return;
+        this.connectionEpoch += 1;
         this.isConnected = true;
         this.latestDetections = {};
         void this.recoverConnection();
@@ -130,12 +137,14 @@ export class MonitoringService {
       let success = false;
       while (this.requested && !this.disposed) {
         this.requested = false;
+        const epoch = this.connectionEpoch;
         try {
           const snapshot = await this.apiClient.getOverview();
           console.log("[TRACE] Snapshot:", snapshot);
           console.log("[TRACE] devices 배열:", Array.isArray(snapshot?.devices));
           console.log("[TRACE] alerts 배열:", Array.isArray(snapshot?.alerts));
           if (this.disposed) return false;
+          if (epoch !== this.connectionEpoch) { success = false; continue; }
           if (
             !Array.isArray(snapshot?.devices) ||
             !Array.isArray(snapshot?.alerts)
@@ -170,6 +179,7 @@ export class MonitoringService {
           console.error("[TRACE ERROR]", error);
           console.error("[TRACE STACK]", error.stack);
           if (this.disposed) return false;
+          if (epoch !== this.connectionEpoch) { success = false; continue; }
           success = false;
           this.dispatch({ type: ACTION_TYPES.SET_ERROR, payload: error instanceof Error ? error.message : String(error) });
         }
@@ -187,6 +197,17 @@ export class MonitoringService {
       return success;
     });
     return this.running;
+  }
+
+  // D-25: REST retry and transport retry are distinct; recovery always re-reads REST.
+  retryData() {
+    if (this.disposed) return Promise.resolve(false);
+    return this.running ?? this.refreshData();
+  }
+
+  reconnectNow() {
+    if (this.disposed || this.isConnected) return false;
+    return this.wsClient.reconnectNow?.() ?? false;
   }
 
   recoverConnection() {
