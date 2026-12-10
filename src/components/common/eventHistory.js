@@ -47,6 +47,57 @@ export function prepareEventHistory(alerts = []) {
     : a);
   return { rows, duplicateCount, conflictCount: conflicts.size };
 }
+// D-43: filters are presentation-only and operate on deduplicated history.
+export const DEFAULT_EVENT_FILTERS = Object.freeze({
+  startDate: '', endDate: '', type: 'ALL', status: 'ALL',
+});
+const kstDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Seoul', calendar: 'gregory', numberingSystem: 'latn',
+  year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function eventKstDate(value) {
+  const ms = parseLastSeen(value);
+  if (ms === null) return null;
+  const parts = Object.fromEntries(kstDateFormatter.formatToParts(new Date(ms))
+    .map(({ type, value: part }) => [type, part]));
+  return `${parts.year.padStart(4, '0')}-${parts.month}-${parts.day}`;
+}
+
+function validFilterDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && !value.startsWith('0000-') && parseLastSeen(`${value}T00:00:00Z`) !== null;
+}
+
+export function validateEventFilters(filters = DEFAULT_EVENT_FILTERS) {
+  const { startDate, endDate, type, status } = { ...DEFAULT_EVENT_FILTERS, ...filters };
+  if ((startDate !== '' && !validFilterDate(startDate)) ||
+      (endDate !== '' && !validFilterDate(endDate))) return '유효한 날짜를 입력해 주세요.';
+  if (startDate && endDate && startDate > endDate) return '시작 날짜는 종료 날짜보다 늦을 수 없습니다.';
+  if (!['ALL', 'FIRE', 'SMOKE'].includes(type) || !['ALL', 'WARN', 'CLEARED'].includes(status)) {
+    return '유효한 검색 조건을 선택해 주세요.';
+  }
+  return null;
+}
+
+export function filterEventHistory(history, filters = DEFAULT_EVENT_FILTERS) {
+  const { startDate, endDate, type, status } = { ...DEFAULT_EVENT_FILTERS, ...filters };
+  const error = validateEventFilters(filters);
+  const active = Boolean(startDate || endDate || type !== 'ALL' || status !== 'ALL');
+  const totalCount = history.rows.length;
+  if (error) return { rows: [], totalCount, active, error };
+  const rows = history.rows.filter(alert => {
+    if (startDate || endDate) {
+      const date = eventKstDate(alert.triggeredAt);
+      if (date === null || (startDate && date < startDate) || (endDate && date > endDate)) return false;
+    }
+    const view = alertView(alert);
+    return (type === 'ALL' || view.type.code === type) &&
+      (status === 'ALL' || view.lifecycle === status);
+  });
+  return { rows, totalCount, active, error: null };
+}
+
 export function eventRowView(alert) {
   const view = alertView(alert);
   return {
