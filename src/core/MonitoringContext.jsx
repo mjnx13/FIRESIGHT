@@ -63,8 +63,10 @@ export function MonitoringProvider({ children }) {
 
   // 4. 수동 데이터 새로고침
   const refreshData = useCallback(() => {
-    return serviceRef.current?.refreshData();
+    return serviceRef.current?.retryData();
   }, []);
+
+  const reconnectNow = useCallback(() => serviceRef.current?.reconnectNow(), []);
 
   // 5. 활성 경보 Selector
   const activeAlerts = useMemo(
@@ -80,9 +82,10 @@ export function MonitoringProvider({ children }) {
       activeAlerts,
       activeAlertCount: activeAlerts.length,
       refreshData,
+      reconnectNow,
       isMock: apiClient.useMock,
     }),
-    [state, dispatch, activeAlerts, refreshData]
+    [state, dispatch, activeAlerts, refreshData, reconnectNow]
   );
 
   return (
