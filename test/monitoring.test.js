@@ -63,17 +63,27 @@ test('source examples preserve UTC microseconds, zero, explicit null, and future
   assert.equal(toAcknowledgement(fixture.ack).acknowledgedAt, alert.acknowledgedAt)
 })
 
-test('missing detection and optional detection_id map to null; REST bbox keeps its original shape', () => {
-  assert.equal(toAlertDetail(fixture.unlinkedDetail).detection, null)
-  assert.equal(toAlertDetail(fixture.unlinkedDetail).detectionId, null)
-  assert.equal(toAlertDetail({ ...fixture.unlinkedDetail, detection_id: null }).detectionId, null)
-  const original = structuredClone(fixture.linkedDetail)
-  original.detection.bbox = { x_min: 1, y_min: 2, x_max: 7, y_max: 9 }
+// Build a contract-aligned sample without modifying historical source fixtures.
+const normalizedDetail = {
+  ...fixture.linkedDetail,
+  detection: {
+    ...fixture.linkedDetail.detection,
+    detection_id: fixture.linkedDetail.detection_id,
+    bbox: [0.15, 0.20, 0.45, 0.65],
+  },
+}
+
+test('required detection_id, nullable detection and normalized REST bbox are preserved', () => {
+  const unlinked = { ...fixture.unlinkedDetail, detection_id: 'det-missing-record' }
+  assert.equal(toAlertDetail(unlinked).detection, null)
+  assert.equal(toAlertDetail(unlinked).detectionId, 'det-missing-record')
+  const original = structuredClone(normalizedDetail)
   original.extra_backend_field = 'future'
   const model = toAlertDetail(original)
   assert.deepEqual(model.detection.bbox, original.detection.bbox)
-  model.detection.bbox.x_min = 99
-  assert.equal(original.detection.bbox.x_min, 1)
+  assert.equal(model.detection.detectionId, original.detection.detection_id)
+  model.detection.bbox[0] = 0.99
+  assert.equal(original.detection.bbox[0], 0.15)
   assert.equal(model.detection.detectedAt, original.detection.detected_at)
 })
 
@@ -84,9 +94,25 @@ const invalidCases = [
   ['unknown alert type', 'AlertList', [{ ...fixture.alertList[0], event_type: 'ember' }], '/0/event_type'],
   ['invalid calendar date', 'Device', { ...fixture.device, last_seen: '2026-02-30T00:00:00Z' }, '/last_seen'],
   ['non-UTC timestamp', 'Device', { ...fixture.device, last_seen: '2026-12-02T00:00:00+09:00' }, '/last_seen'],
-  ['cleared without time', 'Alert', { ...fixture.alertList[0], status: 'CLEARED' }, '/cleared_at'],
-  ['WARN with cleared time', 'Alert', { ...fixture.alertList[0], cleared_at: fixture.ack.acknowledged_at }, '/cleared_at'],
-  ['UI-only lifecycle', 'Alert', { ...fixture.alertList[0], status: 'ACKNOWLEDGED' }, '/status'],
+  ['cleared without time', 'AlertListItem', { ...fixture.alertList[0], status: 'CLEARED' }, '/cleared_at'],
+  ['WARN with cleared time', 'AlertListItem', { ...fixture.alertList[0], cleared_at: fixture.ack.acknowledged_at }, '/cleared_at'],
+  ['UI-only lifecycle', 'AlertListItem', { ...fixture.alertList[0], status: 'ACKNOWLEDGED' }, '/status'],
+  ['missing top-level detection ID', 'AlertDetail', fixture.unlinkedDetail, '/detection_id'],
+  ['null detection ID', 'AlertDetail', { ...normalizedDetail, detection_id: null }, '/detection_id'],
+  ['blank detection ID', 'AlertListItem', { ...fixture.alertList[0], detection_id: ' ' }, '/detection_id'],
+  ['missing nested detection ID', 'AlertDetail', { ...normalizedDetail, detection: Object.fromEntries(Object.entries(normalizedDetail.detection).filter(([key]) => key !== 'detection_id')) }, '/detection/detection_id'],
+  ['legacy pixel bbox', 'AlertDetail', { ...normalizedDetail, detection: { ...normalizedDetail.detection, bbox: [120,80,340,290] } }, '/detection/bbox/0'],
+  ['legacy object bbox', 'Detection', { ...normalizedDetail.detection, bbox: { x_min: 0, y_min: 0, x_max: 1, y_max: 1 } }, '/bbox'],
+  ['reversed horizontal bbox', 'AlertDetail', { ...normalizedDetail, detection: { ...normalizedDetail.detection, bbox: [0.8,0.1,0.2,0.9] } }, '/detection/bbox'],
+  ['reversed vertical bbox', 'Detection', { ...normalizedDetail.detection, bbox: [0.1,0.8,0.9,0.2] }, '/bbox'],
+  ['negative bbox coordinate', 'DetectionInput', { ...normalizedDetail.detection, bbox: [-0.1,0,1,1] }, '/bbox/0'],
+  ['wrong bbox length', 'Detection', { ...normalizedDetail.detection, bbox: [0,0,1] }, '/bbox'],
+  ['invalid confidence', 'Detection', { ...normalizedDetail.detection, confidence: 1.1 }, '/confidence'],
+  ['invalid detection date', 'Detection', { ...normalizedDetail.detection, detected_at: '2026-02-30T00:00:00Z' }, '/detected_at'],
+  ['missing detection timezone', 'Detection', { ...normalizedDetail.detection, detected_at: '2026-12-02T00:00:00' }, '/detected_at'],
+  ['non-UTC alert time', 'AlertListItem', { ...fixture.alertList[0], triggered_at: '2026-12-02T00:00:00+09:00' }, '/triggered_at'],
+  ['invalid ACK status', 'Acknowledgement', { ...fixture.ack, status: 'ACKNOWLEDGED' }, '/status'],
+  ['non-UTC ACK time', 'Acknowledgement', { ...fixture.ack, acknowledged_at: '2026-12-02T00:00:00+09:00' }, '/acknowledged_at'],
   ['missing detection in detail', 'AlertDetail', fixture.alertList[0], '/detection'],
 ]
 for (const [description, model, body, path] of invalidCases) {
@@ -168,7 +194,11 @@ test('Mock resolves the configured API prefix and rejects unrelated routes/metho
   const handler = createMockHandler('empty', { baseUrl: 'https://local.test/backend/api/v1/' })
   assert.deepEqual(await (await handler('/backend/api/v1/alerts?page=1')).json(), [])
   assert.equal((await handler('/backend/api/v11/alerts')).status, 404)
-  assert.equal((await handler('/backend/api/v1/monitoring/status')).status, 404)
+  assert.equal((await handler('/backend/api/v1/monitoring/status')).status, 200)
+  assert.equal((await handler('/backend/api/v1/statistics')).status, 200)
+  assert.equal((await handler('/backend/api/v1/monitoring/unknown')).status, 404)
+  assert.equal((await handler('/backend/api/v1/monitoring/status', { method: 'POST' })).status, 405)
+  assert.equal((await handler('/backend/api/v1/statistics', { method: 'PATCH' })).status, 405)
   assert.equal((await handler('/backend/api/v1/alerts/x/ack')).status, 405)
   assert.equal((await handler('/backend/api/v1/alerts/%zz')).status, 422)
   assert.throws(() => getMockScenario('missing'), RangeError)
@@ -185,4 +215,27 @@ test('overview composes confirmed lists and sorts equal-millisecond timestamps w
   const overview = await client.getOverview()
   assert.deepEqual(paths.sort(), ['/api/v1/alerts', '/api/v1/devices'])
   assert.deepEqual(overview.recentAlerts.map(a => a.alertId), ['a1','a0','a2'])
+})
+
+
+test('valid UTC dates and explicit detection timezone remain unchanged', () => {
+  const timestamp = '2028-02-29T00:00:00.123456+00:00'
+  const cleared = { ...normalizedDetail, status: 'CLEARED', triggered_at: timestamp, cleared_at: timestamp,
+    detection: { ...normalizedDetail.detection, bbox: [0,0,1,1], detected_at: '2028-02-29T09:00:00.123456+09:00' } }
+  const result = toAlertDetail(cleared)
+  assert.equal(result.triggeredAt, timestamp)
+  assert.equal(result.clearedAt, timestamp)
+  assert.equal(result.detection.detectedAt, cleared.detection.detected_at)
+  assert.deepEqual(result.detection.bbox, [0,0,1,1])
+})
+
+test('new aggregate endpoints validate through ApiClient and monitoringData', async () => {
+  const data = createMonitoringData(new ApiClient({ useMock: true, mockScenario: 'fire' }))
+  assert.deepEqual(await data.getMonitoringStatus(), {
+    devices: { total: 1, online: 1, offline: 0, cameraErrors: 0 },
+    alerts: { total: 1, warn: 1, cleared: 0 },
+  })
+  assert.deepEqual(await data.getStatistics(), {
+    total: 1, byType: { fire: 1, smoke: 0 }, acknowledged: 0, unacknowledged: 1,
+  })
 })
