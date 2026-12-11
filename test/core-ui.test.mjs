@@ -105,7 +105,7 @@ test('D-18 does not claim normal before snapshot, offline, unknown or empty', ()
 
 test('D-18 detection does not change last snapshot time', () => {
   const state = monitoringReducer(createInitialState(), {type:'SET_SNAPSHOT',payload:snapshot,meta:{receivedAt:'2026-12-08T00:00:00Z'}});
-  const next = monitoringReducer(state,{type:'UPDATE_DETECTION',payload:{deviceId:'d1'},meta:{receivedAt:'2026-12-08T00:01:00Z'}});
+  const next = monitoringReducer(state,{type:'UPDATE_DETECTION',payload:{deviceId:'d1',detectedAt:'2026-12-08T00:01:00Z',detections:[]},meta:{receivedAt:'2026-12-08T00:01:00Z'}});
   assert.equal(next.lastSnapshotAt,state.lastSnapshotAt);
   assert.notEqual(next.lastUpdatedAt,state.lastUpdatedAt);
 });
