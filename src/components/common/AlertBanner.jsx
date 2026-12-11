@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import ConsoleIcon from './ConsoleIcon.jsx';
 import { confidenceText, formatTime } from './format.js';
 import { alertView } from './alertDetectionView.js';
 
@@ -7,13 +8,15 @@ function AlertRow({ alert, frames, stale, onSelect, device }) {
   const cleared = view.lifecycle === 'CLEARED';
   return <article className={`alert-entry ${cleared ? 'cleared' : view.type.tone}`}>
     <div className="alert-entry-heading">
-      <strong><span aria-hidden="true">{view.type.code === 'FIRE' ? '🔥' : view.type.code === 'SMOKE' ? '☁' : '⚠'}</span> {view.type.code} · {view.type.label}{cleared ? ' 경보 해제' : ' 의심 경보'}</strong>
+      <strong className="signal-title"><ConsoleIcon name={view.type.tone} /><span>{view.type.code} · {view.type.label}{cleared ? ' 경보 해제' : ' 의심 경보'}</span></strong>
       <span className={`monitor-badge ${cleared ? 'cleared' : 'warn'}`}>{view.lifecycle}</span>
     </div>
-    <p className="component-note">{alert.deviceId ?? '장치 미확인'} · 발생 {formatTime(alert.triggeredAt)}</p>
-    {cleared && <p className="component-note">해제 {formatTime(alert.clearedAt)}</p>}
-    <p className="component-note">탐지 신뢰도: {view.confidence === null ? '미수신 (상세 조회 참조)' : `${confidenceText(view.confidence)} · ${view.confidenceSource === 'MOCK' ? 'Mock 예시' : '일치 탐지 기록'}`}</p>
-    <div className="alert-entry-heading">
+    <div className="alert-evidence">
+      <p className="component-note">{alert.deviceId ?? '장치 미확인'} · 발생 {formatTime(alert.triggeredAt)}</p>
+      {cleared && <p className="component-note">해제 {formatTime(alert.clearedAt)}</p>}
+      <p className="component-note">탐지 신뢰도: {view.confidence === null ? '미수신 (상세 조회 참조)' : `${confidenceText(view.confidence)} · ${view.confidenceSource === 'MOCK' ? 'Mock 예시' : '일치 탐지 기록'}`}</p>
+    </div>
+    <div className="alert-entry-heading alert-actions">
       <span className={`monitor-badge ${view.ack === 'acknowledged' ? 'ack' : 'unknown'}`}>{view.ack === 'acknowledged' ? '관리자 확인 완료' : view.ack === 'unacknowledged' ? '관리자 미확인' : '관리자 확인 상태 미확인'}</span>
       {onSelect && <button type="button" className="component-button" onClick={()=>onSelect(alert.alertId)}>상세 보기</button>}
     </div>
