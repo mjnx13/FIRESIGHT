@@ -23,6 +23,30 @@ export const INTERNAL_EVENT = Object.freeze({
   CONNECTION_RESTORED: "CONNECTION_RESTORED",
 });
 
+const SERVER_EVENTS = new Set(["ALERT", "CLEARED", "HEALTH", "ACKNOWLEDGED", "DETECTION"]);
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// Connection lifecycle events are generated locally, never accepted from the server.
+export function isServerEvent(message) {
+  if (!isRecord(message) || !SERVER_EVENTS.has(message.type)) return false;
+  const payload = message.data ?? message.payload;
+  if (!isRecord(payload)) return false;
+  if (["ALERT", "CLEARED", "ACKNOWLEDGED"].includes(message.type)) {
+    const id = payload.alert_id ?? payload.alertId;
+    return typeof id === "string" && id.trim().length > 0;
+  }
+  const id = payload.device_id ?? payload.deviceId;
+  return typeof id === "string" && id.trim().length > 0;
+}
+
+function validSocketUrl(value) {
+  try {
+    const url = new URL(value);
+    return ["ws:", "wss:"].includes(url.protocol) && !url.username && !url.password && !url.hash
+      && !(globalThis.location?.protocol === "https:" && url.protocol === "ws:");
+  } catch { return false; }
+}
+
 export class WebSocketClient {
   constructor(url = (import.meta.env ?? {}).VITE_WS_URL) {
     // Class Diagram - 기본 속성
@@ -44,8 +68,10 @@ export class WebSocketClient {
    */
   connect() {
     // 서버 주소 검증
-    if (!this.url) {
-      console.error("[WebSocket] 서버 주소가 설정되지 않았습니다.");
+    if (!validSocketUrl(this.url)) {
+      console.error("[WebSocket] 유효한 ws:// 또는 wss:// 주소가 필요합니다. HTTPS 화면에서는 wss://를 사용하세요.");
+      if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+      this.retryTimer = null;
       this.connectionStatus = CONNECTION_STATUS.DISCONNECTED;
       this.#emit({ type: INTERNAL_EVENT.CONNECTION_LOST });
       return false;
@@ -114,7 +140,11 @@ export class WebSocketClient {
           return;
         }
 
-        // MonitoringService 등 구독자에게 전달
+        if (!isServerEvent(message)) {
+          console.warn("[WebSocket] 지원하지 않거나 잘못된 서버 메시지 무시");
+          return;
+        }
+        // MonitoringService가 REST의 최신 행을 재조회한다.
         this.#emit(message);
       };
 
@@ -164,6 +194,7 @@ export class WebSocketClient {
 
   // D-25: immediate retry cancels a queued retry, but never opens a second socket.
   reconnectNow() {
+    if (!validSocketUrl(this.url)) return this.connect() === true;
     if (this.socket && this.socket.readyState !== WebSocket.CLOSED) return false;
     if (this.retryTimer !== null) {
       clearTimeout(this.retryTimer);
