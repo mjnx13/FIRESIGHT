@@ -2,6 +2,21 @@ import { eventRowView, prepareEventHistory, filterEventHistory } from './eventHi
 import { useMemo } from 'react';
 import DataState from './DataState.jsx';
 
+const headings = {
+  id: 'Alert ID', triggered: '발생 시각 (KST)', type: '유형', device: '장치',
+  lifecycle: '경보 상태', cleared: '해제 시각 (KST)', ack: '관리자 확인', detail: '상세',
+};
+
+// The same field names label each record when its table is too narrow for eight columns.
+function EventCell({ field, children }) {
+  return (
+    <td role="cell" className={`event-cell event-${field}`}>
+      <span className="event-field-label" aria-hidden="true">{headings[field]}</span>
+      <div className="event-field-value">{children}</div>
+    </td>
+  );
+}
+
 export default function EventTable({ alerts = [], hasSnapshot = false, stale = false, isMock = false, limit, onSelect, state, filters }) {
   const history = useMemo(() => prepareEventHistory(alerts), [alerts]);
   const result = useMemo(() => filters === undefined ? null : filterEventHistory(history, filters), [history, filters]);
@@ -21,21 +36,38 @@ export default function EventTable({ alerts = [], hasSnapshot = false, stale = f
       !rows.length ? <div className="empty-state" role="status">{result?.active
         ? stale ? '마지막 수신 이력에서 검색 조건에 해당하는 이벤트가 없습니다. 최신 이력은 미확인입니다.' : '검색 조건에 해당하는 이벤트가 없습니다.'
         : stale ? '마지막 조회에서 기록이 없었습니다. 최신 이력은 미확인입니다.' : '조회된 이벤트가 없습니다.'}</div> :
-      <div className="table-wrap"><table className="event-history-table">
-        <thead><tr><th scope="col">Alert ID</th><th scope="col" aria-sort="descending">발생 시각 (KST)</th><th scope="col">유형</th><th scope="col">장치</th><th scope="col">경보 상태</th><th scope="col">해제 시각 (KST)</th><th scope="col">관리자 확인</th>{onSelect && <th scope="col">상세</th>}</tr></thead>
-        <tbody>{rows.map(alert => {
-          const view = eventRowView(alert);
-          return <tr key={alert.alertId}>
-            <td className="event-id">{alert.alertId}</td><td>{view.triggered}</td>
-            <td><span className={`event-type-badge ${view.type.tone}`}>{view.type.code}</span></td>
-            <td>{alert.deviceId ?? 'N/A'}</td>
-            <td><span className={`monitor-badge ${view.lifecycle.toLowerCase()}`}>{view.lifecycle}</span></td>
-            <td>{view.cleared}</td>
-            <td><span className={`monitor-badge ${view.ack === 'acknowledged' ? 'ack' : ''}`}>{view.acknowledged}</span></td>
-            {onSelect && <td><button type="button" className="component-button" onClick={() => onSelect(alert.alertId)} aria-label={`${alert.alertId} 상세 보기`}>상세 보기</button></td>}
-          </tr>;
-        })}</tbody>
-      </table></div>}
+      <div className="table-wrap">
+        <table className="event-history-table" role="table">
+          <thead role="rowgroup"><tr role="row">
+            {Object.entries(headings).map(([field, label]) =>
+              (field !== 'detail' || onSelect) && (
+                <th key={field} role="columnheader" scope="col"
+                  aria-sort={field === 'triggered' ? 'descending' : undefined}>{label}</th>
+              )
+            )}
+          </tr></thead>
+          <tbody role="rowgroup">{rows.map(alert => {
+            const view = eventRowView(alert);
+            return (
+              <tr key={alert.alertId} role="row">
+                <EventCell field="id">{alert.alertId}</EventCell>
+                <EventCell field="triggered">{view.triggered}</EventCell>
+                <EventCell field="type"><span className={`event-type-badge ${view.type.tone}`}>{view.type.code}</span></EventCell>
+                <EventCell field="device">{alert.deviceId ?? 'N/A'}</EventCell>
+                <EventCell field="lifecycle"><span className={`monitor-badge ${view.lifecycle.toLowerCase()}`}>{view.lifecycle}</span></EventCell>
+                <EventCell field="cleared">{view.cleared}</EventCell>
+                <EventCell field="ack"><span className={`monitor-badge ${view.ack === 'acknowledged' ? 'ack' : ''}`}>{view.acknowledged}</span></EventCell>
+                {onSelect && (
+                  <EventCell field="detail">
+                    <button type="button" className="component-button" onClick={() => onSelect(alert.alertId)}
+                      aria-label={`${alert.alertId} 상세 보기`}>상세 보기</button>
+                  </EventCell>
+                )}
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>}
     <p className="component-note">경보 발생과 해제는 동일 Alert ID의 이력으로 표시합니다. 관리자 확인은 실제 경보 해제와 별개입니다.</p>
   </div>;
 }
