@@ -1,27 +1,39 @@
-/* D-44 / FE-11: isolated styles, no shared component overrides. */
-.ai-evaluation { min-width:0; }
-.ai-eval-heading h2 { margin:0; }
-.ai-eval-source { background:#f0f2f5; color:#50596b; border-radius:6px; padding:5px 9px; font-size:11px; font-weight:650; }
-.ai-eval-source.mock { background:#fff2d5; color:#80500a; }
-.ai-eval-notice { margin:12px 0; }
-.ai-eval-legend { display:flex; flex-wrap:wrap; gap:8px 18px; margin:16px 0 8px; color:var(--muted); font-size:12px; }
-.ai-eval-legend span { display:flex; align-items:center; gap:6px; }
-.ai-eval-legend i { width:12px; height:12px; border-radius:3px; }
-.ai-eval-legend .before, .ai-eval-fill.before { background:#7593b8; }
-.ai-eval-legend .after, .ai-eval-fill.after { background:#16836c; }
-.ai-eval-metric { border-top:1px solid var(--border); padding:14px 0; }
-.ai-eval-metric-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 12px; }
-.ai-eval-metric h3,.ai-eval-detector-heading { margin:0; font-size:14px; }
-.ai-eval-bar-row { display:grid; grid-template-columns:52px minmax(0,1fr) minmax(64px,auto); gap:10px; align-items:center; margin:9px 0; font-size:12px; }
-.ai-eval-bar-row strong { text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.ai-eval-track,.ai-eval-missing-track { background:#edf0f4; border-radius:4px; height:13px; overflow:hidden; }
-.ai-eval-missing-track { background:transparent; border:1px dashed #c8ced8; }
-.ai-eval-fill { display:block; height:100%; border-radius:4px; }
-.ai-eval-scale { text-align:right; margin:0; }
-.ai-eval-detector-heading { border-top:1px solid var(--border); padding-top:16px; }
-.ai-eval-detector-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); gap:10px; margin:12px 0; }
-.ai-eval-metadata { display:grid; gap:6px; margin:12px 0; font-size:12px; }
-.ai-eval-metadata div { display:grid; grid-template-columns:100px minmax(0,1fr); gap:8px; }
-.ai-eval-metadata dt { color:var(--muted); }
-.ai-eval-metadata dd { margin:0; overflow-wrap:anywhere; }
-@media(max-width:480px) { .ai-eval-bar-row { grid-template-columns:42px minmax(0,1fr) minmax(48px,auto); gap:5px; } }
+.ai-evaluation { min-width: 0; container: evaluation / inline-size; }
+.ai-eval-heading { margin-bottom: 4px; }
+.ai-eval-source.mock { background: #faf5e8; border-color: #d9c9a4; color: #70551e; }
+.ai-eval-notice { margin-block: 12px; }
+.ai-eval-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0 12px; color: var(--secondary); font-size: 13px; }
+.ai-eval-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.ai-eval-legend i { width: 12px; height: 8px; border-radius: 2px; }
+.ai-eval-legend .before, .ai-eval-fill.before { background: #829088; }
+.ai-eval-legend .after, .ai-eval-fill.after { background: #346c65; }
+
+.ai-eval-comparisons { display: grid; border-top: 1px solid var(--border); }
+.ai-eval-metric { min-width: 0; padding-block: 16px; border-bottom: 1px solid var(--border); }
+.ai-eval-metric-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 12px; }
+.ai-eval-metric h3, .ai-eval-detector-heading { font-size: 16px; }
+.ai-eval-metric-heading .component-note { margin: 0; }
+.ai-eval-bar-row {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) 4rem;
+  gap: 8px;
+  align-items: center;
+  margin-block: 8px;
+  font-size: 13px;
+}
+.ai-eval-bar-row strong { text-align: end; line-height: 1.4; }
+.ai-eval-track, .ai-eval-missing-track { height: 8px; border-radius: 2px; overflow: hidden; }
+.ai-eval-track { background: #ebeeeb; }
+.ai-eval-missing-track { border: 1px dashed #aab6ac; }
+.ai-eval-fill { display: block; height: 100%; }
+.ai-eval-scale { margin: 8px 0 0; text-align: end; }
+.ai-eval-detector-heading { margin-top: 20px; }
+.ai-eval-metadata { display: grid; gap: 4px; margin: 12px 0; font-size: 13px; }
+.ai-eval-metadata div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 8px; }
+.ai-eval-metadata dt { color: var(--muted); }
+.ai-evaluation > .component-note:last-child { margin-bottom: 0; }
+
+@container evaluation (min-width: 52rem) {
+  .ai-eval-comparisons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .ai-eval-metric-heading { display: grid; gap: 4px; }
+}
