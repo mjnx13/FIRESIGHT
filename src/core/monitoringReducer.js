@@ -14,6 +14,7 @@ export const ACTION_TYPES = {
   UPSERT_ALERT: "UPSERT_ALERT",
   UPDATE_DEVICE: "UPDATE_DEVICE",
   UPDATE_DETECTION: "UPDATE_DETECTION",
+  CLEAR_DETECTIONS: "CLEAR_DETECTIONS",
   UPDATE_PERFORMANCE: "UPDATE_PERFORMANCE",
   UPDATE_HEALTH: "UPDATE_HEALTH",
   SET_CONNECTION_STATUS: "SET_CONNECTION_STATUS",
@@ -25,6 +26,8 @@ export const createInitialState = () => ({
   devices: [],
   alerts: [],
   detections: {},
+  // D-33: retain last accepted timestamp even when visible frames are cleared.
+  detectionWatermarks: {},
   performance: {},
   performanceHistory: {},
 
@@ -64,6 +67,30 @@ function upsertById(items, data, key) {
   );
 }
 
+// D-33: compare event time, not arrival time. Preserve sub-millisecond precision
+// and treat equivalent timezone offsets as the same instant.
+function detectionTimeKey(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4}-\d{2}-\d{2})T((?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)(?:\.(\d+))?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  if (!match) return null;
+  const [, day, time, fraction = '', zone] = match;
+  const dayMs = Date.parse(`${day}T00:00:00Z`);
+  if (!Number.isFinite(dayMs) || new Date(dayMs).toISOString().slice(0, 10) !== day) return null;
+  const wholeMs = Date.parse(`${day}T${time}${zone}`);
+  if (!Number.isFinite(wholeMs)) return null;
+  return { wholeMs, fraction: fraction.replace(/0+$/, '') };
+}
+
+export function isNewerDetection(detectedAt, previousAt) {
+  const next = detectionTimeKey(detectedAt);
+  if (!next) return false;
+  if (previousAt == null) return true;
+  const previous = detectionTimeKey(previousAt);
+  if (!previous) return true;
+  return next.wholeMs > previous.wholeMs ||
+    (next.wholeMs === previous.wholeMs && next.fraction > previous.fraction);
+}
+
 // 4. Reducer
 export function monitoringReducer(state, action) {
   const { type, payload, meta } = action;
@@ -100,8 +127,8 @@ export function monitoringReducer(state, action) {
         ...state,
         devices: payload.devices,
         alerts: payload.alerts,
-        detections:
-          payload.detections ?? state.detections,
+        // REST snapshots contain devices/alerts, never live detection frames.
+        detections: state.detections,
         performance:
           payload.performance ?? state.performance,
         performanceHistory: collectPerformance(state.performanceHistory ?? {}, payload.devices, updatedAt, state.performanceBreak),
@@ -135,15 +162,25 @@ export function monitoringReducer(state, action) {
       };
       break;
 
-    case ACTION_TYPES.UPDATE_DETECTION:
+    case ACTION_TYPES.CLEAR_DETECTIONS:
+      // Reconnect: do not present a cached frame as newly received.
+      // Keep the timestamp watermark to reject delayed/replayed frames.
+      return { ...state, detections: {} };
+
+    case ACTION_TYPES.UPDATE_DETECTION: {
+      const deviceId = payload?.deviceId;
+      if (typeof deviceId !== 'string' || !deviceId.trim()) return state;
+      const watermarks = state.detectionWatermarks ?? {};
+      const previousAt = Object.hasOwn(watermarks, deviceId)
+        ? watermarks[deviceId] : null;
+      if (!isNewerDetection(payload.detectedAt, previousAt)) return state;
       nextState = {
         ...state,
-        detections: {
-          ...state.detections,
-          [payload.deviceId]: payload,
-        },
+        detections: { ...state.detections, [deviceId]: payload },
+        detectionWatermarks: { ...watermarks, [deviceId]: payload.detectedAt },
       };
       break;
+    }
 
     case ACTION_TYPES.UPDATE_PERFORMANCE:
       nextState = {
