@@ -1,6 +1,7 @@
 import { normalizeTemporal } from '../models/temporal.js';
-import { ACTION_TYPES } from './monitoringReducer.js';
+import { ACTION_TYPES, isNewerDetection } from './monitoringReducer.js';
 
+const MAX_SEEN_STATE_EVENTS = 1024;
 const STATE_EVENTS = new Set(['ALERT', 'CLEARED', 'HEALTH', 'ACKNOWLEDGED']);
 const isId = v => typeof v === 'string' && v.trim().length > 0;
 const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -9,9 +10,6 @@ const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 export function createSnapshotSource(monitoringData) {
   return {
     async getOverview() {
-
-      console.log("[TRACE B] createSnapshotSource.getOverview 호출");
-
       const [devices, alerts] = await Promise.all([
         monitoringData.getDevices(),
         monitoringData.getAlerts(),
@@ -27,7 +25,7 @@ export function normalizeDetection(payload, source) {
   if (!isRecord(payload)) return null;
   const deviceId = payload.deviceId ?? payload.device_id;
   const detectedAt = payload.detectedAt ?? payload.detected_at;
-  if (!isId(deviceId) || typeof detectedAt !== 'string' || !Number.isFinite(Date.parse(detectedAt)) || !Array.isArray(payload.detections)) return null;
+  if (!isId(deviceId) || !isNewerDetection(detectedAt, null) || !Array.isArray(payload.detections)) return null;
   const detections = [];
   for (const row of payload.detections) {
     if (!isRecord(row)) return null;
@@ -57,7 +55,8 @@ export class MonitoringService {
     this.connectionEpoch = 0;
     this.running = null;
     this.unsubscribe = null;
-    this.latestDetections = {};
+    this.detectionWatermarks = new Map();
+    this.seenStateEvents = new Set();
     this.handleEvent = this.handleEvent.bind(this);
   }
 
@@ -93,7 +92,7 @@ export class MonitoringService {
       case 'CONNECTION_LOST':
         this.connectionEpoch += 1;
         this.isConnected = false;
-        this.latestDetections = {};
+        this.seenStateEvents.clear();
         this.setConnectionStatus('DISCONNECTED', true);
         return;
       case 'CONNECTION_ESTABLISHED':
@@ -101,7 +100,10 @@ export class MonitoringService {
         if (this.isConnected) return;
         this.connectionEpoch += 1;
         this.isConnected = true;
-        this.latestDetections = {};
+        this.seenStateEvents.clear();
+        // The new transport must receive a genuinely newer frame.
+        // Keep per-device watermarks across reconnects.
+        this.dispatch({ type: ACTION_TYPES.CLEAR_DETECTIONS });
         void this.recoverConnection();
         return;
       default: break;
@@ -114,12 +116,23 @@ export class MonitoringService {
         ? payload.device_id ?? payload.deviceId
         : payload.alert_id ?? payload.alertId;
       if (!isId(id)) return;
-      // Refresh canonical REST rows rather than applying partial WS updates without ordering metadata.
+      // Only an explicit event ID is safe for deduplication. Identical-looking
+      // ID-less notifications may represent different backend state changes.
+      const eventId = event.event_id ?? event.eventId ?? payload.event_id ?? payload.eventId;
+      if (isId(eventId)) {
+        const key = JSON.stringify([event.stream_id ?? event.streamId ?? null, event.type, id, eventId]);
+        if (this.seenStateEvents.has(key)) return;
+        this.seenStateEvents.add(key);
+        if (this.seenStateEvents.size > MAX_SEEN_STATE_EVENTS) {
+          this.seenStateEvents.delete(this.seenStateEvents.values().next().value);
+        }
+      }
+      // Canonical REST is authoritative for alerts; refreshData coalesces bursts.
       void this.refreshData();
     } else if (event.type === 'DETECTION') {
       const frame = normalizeDetection(payload, this.isMock ? 'MOCK' : 'BACKEND');
-      if (!frame) return;
-      this.latestDetections = { ...this.latestDetections, [frame.deviceId]: frame };
+      if (!frame || !isNewerDetection(frame.detectedAt, this.detectionWatermarks.get(frame.deviceId))) return;
+      this.detectionWatermarks.set(frame.deviceId, frame.detectedAt);
       this.dispatch({ type: ACTION_TYPES.UPDATE_DETECTION, payload: frame, meta: { receivedAt: new Date().toISOString() } });
     }
   }
@@ -140,30 +153,19 @@ export class MonitoringService {
         const epoch = this.connectionEpoch;
         try {
           const snapshot = await this.apiClient.getOverview();
-          console.log("[TRACE] Snapshot:", snapshot);
-          console.log("[TRACE] devices 배열:", Array.isArray(snapshot?.devices));
-          console.log("[TRACE] alerts 배열:", Array.isArray(snapshot?.alerts));
           if (this.disposed) return false;
           if (epoch !== this.connectionEpoch) { success = false; continue; }
           if (
             !Array.isArray(snapshot?.devices) ||
             !Array.isArray(snapshot?.alerts)
           ) {
-            console.error("[TRACE ERROR] 잘못된 Snapshot:", snapshot);
-            console.error("[TRACE ERROR] API Client:", this.apiClient);
-            console.trace("[TRACE ERROR] 호출 경로");
-
-            debugger;
-
             throw new Error('Invalid monitoring snapshot.');
           }
 
-          console.log("[TRACE PASS] Snapshot 검증 통과");
           this.dispatch({
             type: ACTION_TYPES.SET_SNAPSHOT,
             payload: {
               ...snapshot,
-              detections: { ...this.latestDetections },
               performance: Object.fromEntries(snapshot.devices.map(d => [d.deviceId, {
                 deviceId: d.deviceId, lastSeen: d.lastSeen ?? null,
                 inferenceFps: d.inferenceFps ?? null, cpuUsage: d.cpuUsage ?? null,
@@ -176,11 +178,11 @@ export class MonitoringService {
           // SET_SNAPSHOT clears isLoading in the existing reducer.
           if (this.requested) this.dispatch({ type: ACTION_TYPES.SET_LOADING, payload: true });
         } catch (error) {
-          console.error("[TRACE ERROR]", error);
-          console.error("[TRACE STACK]", error.stack);
           if (this.disposed) return false;
           if (epoch !== this.connectionEpoch) { success = false; continue; }
           success = false;
+          // A failed read must not prevent retransmission from triggering recovery.
+          this.seenStateEvents.clear();
           this.dispatch({ type: ACTION_TYPES.SET_ERROR, payload: error instanceof Error ? error.message : String(error) });
         }
       }
@@ -228,7 +230,8 @@ export class MonitoringService {
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.wsClient.disconnect();
-    this.latestDetections = {};
+    this.detectionWatermarks.clear();
+    this.seenStateEvents.clear();
     this.isConnected = false;
     this.isSyncing = false;
   }
