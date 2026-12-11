@@ -107,3 +107,14 @@
 .recovery-panel .component-note { margin:3px 0; }
 .data-state.error { color:var(--red); }
 .data-state.loading { color:var(--blue); }
+
+/* D-43: local event-history filters, responsive within the existing panel. */
+.event-filter { min-width:0; padding:12px 14px 14px; margin:0 0 16px; border:1px solid var(--border); border-radius:8px; background:#f7f8fa; }
+.event-filter legend { padding:0 6px; color:var(--text); font-weight:650; font-size:13px; }
+.event-filter-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr)); gap:10px; align-items:end; margin-top:10px; }
+.event-filter-grid label { display:grid; gap:5px; min-width:0; font-size:12px; color:var(--muted); font-weight:600; }
+.event-filter-grid input,.event-filter-grid select { box-sizing:border-box; width:100%; min-width:0; min-height:36px; padding:7px 8px; border:1px solid var(--border); border-radius:6px; background:white; color:var(--text); font:inherit; }
+.event-filter-grid input:focus-visible,.event-filter-grid select:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.event-filter-grid input[aria-invalid=true] { border-color:var(--red); }
+.event-filter-reset { min-height:36px; }
+.event-filter-error { margin:10px 0 0; color:var(--red); font-size:12px; }
