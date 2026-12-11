@@ -1,12 +1,13 @@
 import { confidenceText, formatTime } from './format.js';
 import { detectionGroups, isFrameStale } from './alertDetectionView.js';
 import TemporalChart from './TemporalChart.jsx';
+import ConsoleIcon from './ConsoleIcon.jsx';
 
 function DetectionCard({ group }) {
   return <section className={`detection-result-card ${group.tone}`}>
-    <h3><span aria-hidden="true">{group.code === 'FIRE' ? '🔥' : '☁'}</span> {group.code} · {group.label}</h3>
-    <strong className="detection-confidence">{confidenceText(group.confidence)}</strong>
-    {group.confidence !== null && <progress aria-label={`${group.code} 최대 탐지 신뢰도`} max={1} value={group.confidence}/>} 
+    <h3 className="signal-title"><ConsoleIcon name={group.tone} /><span>{group.code} · {group.label}</span></h3>
+    <strong className={group.confidence === null ? 'detection-confidence missing' : 'detection-confidence'}>{confidenceText(group.confidence)}</strong>
+    {group.confidence !== null && <progress aria-label={`${group.code} 최대 탐지 신뢰도`} max={1} value={group.confidence}/>}
     <p className="component-note">{!group.received ? '미수신' : group.count ? `탐지 ${group.count}개 · 최대 신뢰도` : '해당 프레임 탐지 없음'}</p>
   </section>;
 }
